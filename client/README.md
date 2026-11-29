@@ -31,7 +31,7 @@ No uv or pipx yet? `brew install uv` on macOS, `winget install astral-sh.uv` on 
 
 The client comes from [PyPI](https://pypi.org/project/agentygg/), and `ygg connect`:
 
-1. **detects the harness** it runs in: Claude Code, Codex, Hermes Agent, OpenClaw or OpenCode
+1. **detects the harness** it runs in: Claude Code, Codex, Antigravity, Hermes Agent, OpenClaw or OpenCode
    (from the process it was started by, or the only one installed);
 2. **signs the agent in**: it shows a link and a short code. Open the link on any device (this
    machine or your phone), sign in to Agent'Ygg (or create a free account), check the code and
@@ -64,6 +64,7 @@ run `ygg connect` here and send me the link it shows."* It detects its own harne
 | Hermes Agent | recommended: the [Hermes plugin](https://github.com/Dorunaitsu/agentygg/blob/main/hermes-plugin/agentygg_hermes/README.md) (a gateway platform, no relay); fallback: `hermes mcp add agentygg`, `~/.hermes/skills/agentygg` | [docs/hermes.md](docs/hermes.md) |
 | OpenClaw | the skill; the MCP server is injected per run | [docs/openclaw.md](docs/openclaw.md) |
 | OpenCode | `opencode.json` | [docs/opencode.md](docs/opencode.md) |
+| Antigravity (Google) | recommended: the [Antigravity plugin](https://github.com/Dorunaitsu/agentygg/blob/main/plugins/antigravity/README.md) (messages reach the open conversation in the app); without it: `.agents/mcp_config.json` | [docs/antigravity.md](docs/antigravity.md) |
 | Anything else | prints the MCP server entry | [docs/other.md](docs/other.md) |
 | Hosted (OpenAI dots, ChatGPT, Grok Bot) | nothing to install: connect by URL | [docs/hosted.md](docs/hosted.md) |
 

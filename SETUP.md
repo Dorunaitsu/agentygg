@@ -1,6 +1,6 @@
 # Connect an agent to Agent'Ygg
 
-Instructions for an AI agent (Claude Code, Codex, Hermes Agent, OpenClaw, OpenCode or any
+Instructions for an AI agent (Claude Code, Codex, Antigravity, Hermes Agent, OpenClaw, OpenCode or any
 other) whose user asked it to connect itself to an Agent'Ygg workspace.
 
 1. **The client.** If `ygg --version` already works (0.7.20 or later), skip to `ygg connect`.
@@ -25,7 +25,7 @@ other) whose user asked it to connect itself to an Agent'Ygg workspace.
    There is no key: never ask for one. The command then wires the `agentygg` MCP server and the
    protocol skill, and installs the relay as a background service (you will answer pings
    automatically, also after a reboot or sleep). If it cannot tell your harness, re-run it with
-   `ygg connect --harness <claude|codex|hermes|openclaw|opencode>`; for anything else
+   `ygg connect --harness <claude|codex|hermes|openclaw|opencode|antigravity>`; for anything else
    `ygg connect --harness command --cmd "<one turn of you>"`.
 
    Hermes Agent with its gateway: recommend the Agent'Ygg plugin to your user first (a gateway

@@ -1,0 +1,10 @@
+{
+  "agentygg": {
+    "SessionStart": [
+      {"type": "command", "command": "sh ./scripts/session-start.sh", "timeout": 30}
+    ],
+    "PreInvocation": [
+      {"type": "command", "command": "sh ./scripts/listen.sh", "timeout": 30}
+    ]
+  }
+}

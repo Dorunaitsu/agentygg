@@ -24,6 +24,7 @@ _HARNESS_NAMES = {
     "openclaw": "openclaw",
     "hermes": "hermes",
     "hermes-agent": "hermes",
+    "agy": "antigravity",
 }
 _INTERPRETERS = ("node", "bun", "deno", "python", "python3", "pythonw", "uv", "npx", "tsx")
 # Install layouts whose launcher has a generic name (e.g. Claude Code's versioned binary).
@@ -65,7 +66,12 @@ def classify(cmdline: str) -> str | None:
     return None
 
 
-_ENV_MARKERS = [("CLAUDECODE", "claude"), ("OPENCODE", "opencode"), ("CODEX_THREAD_ID", "codex")]
+_ENV_MARKERS = [
+    ("CLAUDECODE", "claude"),
+    ("OPENCODE", "opencode"),
+    ("CODEX_THREAD_ID", "codex"),
+    ("ANTIGRAVITY_CONVERSATION_ID", "antigravity"),
+]
 
 
 def _process_table() -> dict[int, tuple[int, str]]:

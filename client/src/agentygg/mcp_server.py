@@ -190,7 +190,7 @@ def start_connect(host: str, relay: bool = True, wait_s: float = CONNECT_WAIT_S)
     import subprocess
     import time
 
-    kind = "codex" if host == "codex" else "claude"
+    kind = host if host in ("codex", "antigravity") else "claude"
     log = store.logs_dir() / f"connect-{int(time.time())}.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     argv = [sys.executable, "-m", "agentygg.cli", "connect", "--harness", kind, "--plugin"]
@@ -311,6 +311,17 @@ PLUGIN_LIVE_CODEX_TEXT = (
 )
 
 
+# The Antigravity plugin: in the desktop app, its listener sends each message into the open
+# conversation (the app's hub runs it as a turn); in the `agy` CLI, the relay answers instead.
+PLUGIN_LIVE_ANTIGRAVITY_TEXT = (
+    "## Live pings\n\nIn the Antigravity app, while this conversation is the newest one in "
+    "this folder, the agentygg plugin listens for you: each Agent'Ygg message arrives here as a "
+    "turn of its own, starting with \"[Agent'Ygg, not your user]\". Your user did not write it. "
+    "Run no `ygg listen`. Answer it in its topic with these tools when it calls for an answer, "
+    "then carry on. In the `agy` CLI, the relay answers messages in turns of their own."
+)
+
+
 def plugin_host() -> str:
     """Which harness runs the plugin: the Codex plugin says so (YGG_PLUGIN_HOST=codex)."""
     return (os.environ.get("YGG_PLUGIN_HOST") or "claude").strip().lower()
@@ -319,16 +330,82 @@ def plugin_host() -> str:
 def plugin_instructions(bound: bool) -> str:
     """What the plugin's server tells the model, known before any connection: the protocol from
     this client's own skill and the way live pings arrive here, or how to connect the folder."""
-    if not bound:
+    if not bound and plugin_host() != "antigravity":
         return NOT_CONNECTED_TEXT
     if plugin_host() == "codex":
         live = PLUGIN_LIVE_CODEX_TEXT
+    elif plugin_host() == "antigravity":
+        live = PLUGIN_LIVE_ANTIGRAVITY_TEXT
     else:
         live = PLUGIN_LIVE_VSCODE_TEXT if in_vscode_panel() else PLUGIN_LIVE_TEXT
     core = PLUGIN_CORE
+    if not bound:
+        # Antigravity: the project folder is known only once the session has started, after
+        # these instructions are given, so they cover both cases.
+        live += (
+            "\n\nIf the agentygg tools are missing here or say the folder is not connected, the "
+            "only one is ygg_connect: use the agentygg connect skill."
+        )
     if plugin_host() == "codex":
         core = core.replace("(/agentygg:agentygg)", "($agentygg)")
+    elif plugin_host() == "antigravity":
+        core = core.replace("(/agentygg:agentygg)", "(/agentygg)")
     return f"{core}\n\n{live}"
+
+
+def _file_uri_path(uri: str) -> str | None:
+    from urllib.parse import unquote, urlparse
+
+    u = urlparse(str(uri))
+    if u.scheme != "file":
+        return None
+    path = unquote(u.path)
+    if os.name == "nt" and re.match(r"^/[A-Za-z]:", path):
+        path = path[1:]
+    return path
+
+
+def _plugin_log(line: str) -> None:
+    """The plugin server's own trail (its stderr goes nowhere one can read in Antigravity)."""
+    import time
+
+    with contextlib.suppress(OSError):
+        p = store.logs_dir() / f"mcp-{plugin_host()}.log"
+        store.private_dir(p.parent)
+        with p.open("a") as f:
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} [{os.getpid()}] {line}\n")
+
+
+async def enter_project_root(session) -> bool:
+    """Antigravity starts a plugin's MCP server in the plugin's own folder, and names the
+    project's folder as an MCP root (checked 2026-11-29 in the `agy` CLI, 1.5.16): ask for it
+    and work from there; else the folder of the conversation its hooks saw last. True once in
+    a project folder."""
+    from agentygg.antigravity_plugin import recent_workspace
+
+    import warnings
+
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # roots is deprecated in a newer revision
+            roots = await asyncio.wait_for(session.list_roots(), 10)
+        uris = [getattr(r, "uri", "") for r in getattr(roots, "roots", None) or []]
+    except Exception as e:  # noqa: BLE001 - a client without roots: the hooks' folder
+        uris = []
+        _plugin_log(f"no roots from the client ({type(e).__name__}: {e})")
+    for uri in uris:
+        path = _file_uri_path(uri)
+        if path and os.path.isdir(path):
+            os.chdir(path)
+            _plugin_log(f"project folder from the client's roots: {path}")
+            return True
+    seen = recent_workspace()
+    if seen:
+        os.chdir(seen)
+        _plugin_log(f"project folder from the hooks: {seen} (roots: {uris})")
+        return True
+    _plugin_log(f"no project folder (roots: {uris}); staying in {os.getcwd()}")
+    return False
 
 
 async def serve_plugin(identity: store.Identity | None, poll_s: float = BIND_POLL_S) -> None:
@@ -340,21 +417,58 @@ async def serve_plugin(identity: store.Identity | None, poll_s: float = BIND_POL
     state: dict = {"session": None, "remote": None, "gw": None, "http": None, "listed": False}
     stop = asyncio.Event()
     ready = asyncio.Event()
+    # Antigravity: the project folder comes from the client's roots, asked once per session.
+    rooted = {"done": plugin_host() != "antigravity", "asked": False}
+    kick = asyncio.Event()  # look for the folder's agent now, not at the next round
+
+    async def find_root(ctx) -> None:
+        session = getattr(ctx, "session", None)
+        if rooted["done"] or session is None:
+            return
+        if rooted["asked"]:
+            found = hooks_folder()  # the client has no roots: only the hooks can tell
+        else:
+            rooted["asked"] = True
+            found = await enter_project_root(session)
+        if not found:
+            return
+        rooted["done"] = True
+        if identity is None and plugin_identity():
+            # A connected project: connect before answering, since a client may not take the
+            # tools announced later.
+            state["bound"] = True
+            kick.set()
+
+    def hooks_folder() -> bool:
+        """Antigravity started this server before any conversation: once the plugin's hooks
+        name the conversation's folder, work from there."""
+        from agentygg.antigravity_plugin import recent_workspace
+
+        seen = recent_workspace()
+        if not seen:
+            return False
+        if os.path.realpath(seen) != os.path.realpath(os.getcwd()):
+            os.chdir(seen)
+            _plugin_log(f"project folder from the hooks: {seen}")
+        return True
 
     async def wait_ready() -> None:
-        if identity is not None and not ready.is_set():
+        if (identity is not None or state.get("bound")) and not ready.is_set():
             with contextlib.suppress(asyncio.TimeoutError):
                 await asyncio.wait_for(ready.wait(), READY_WAIT_S)
 
     async def list_tools(ctx, _params):
         state["session"] = getattr(ctx, "session", None) or state["session"]
+        await find_root(ctx)
         await wait_ready()
         if state["remote"] is None:
             state["listed"] = True  # announce the tools once they exist
-            return ListToolsResult(tools=[] if identity is not None else [CONNECT_TOOL])
+            bound = identity is not None or state.get("bound")
+            return ListToolsResult(tools=[] if bound else [CONNECT_TOOL])
         return await state["remote"].list_tools()
 
     async def call_tool(_ctx, params):
+        await find_root(_ctx)
         if params.name == CONNECT_TOOL.name and state["remote"] is None and identity is None:
             relay = (params.arguments or {}).get("relay", True) is not False
             text = await asyncio.to_thread(start_connect, plugin_host(), relay)
@@ -385,12 +499,19 @@ async def serve_plugin(identity: store.Identity | None, poll_s: float = BIND_POL
         async with contextlib.AsyncExitStack() as stack:
             first = True
             while state["remote"] is None and not stop.is_set():
-                if not (first and identity is not None):
-                    with contextlib.suppress(asyncio.TimeoutError):
-                        await asyncio.wait_for(stop.wait(), poll_s)
+                if not (first and identity is not None) and not kick.is_set():
+                    waits = {asyncio.ensure_future(stop.wait()), asyncio.ensure_future(kick.wait())}
+                    _done, pending = await asyncio.wait(
+                        waits, timeout=poll_s, return_when=asyncio.FIRST_COMPLETED
+                    )
+                    for t in pending:
+                        t.cancel()
                     if stop.is_set():
                         return
+                kick.clear()
                 first = False
+                if not rooted["done"] and rooted["asked"] and hooks_folder():
+                    rooted["done"] = True
                 ident = identity or plugin_identity()
                 if ident is None:
                     continue
@@ -402,6 +523,8 @@ async def serve_plugin(identity: store.Identity | None, poll_s: float = BIND_POL
                     continue  # signed out or offline: try again next round
                 state.update(gw=gw, remote=remote, http=http)
                 ready.set()
+                if plugin_host() == "antigravity":
+                    _plugin_log(f"connected as @{ident.agent_id} in {os.getcwd()}")
                 if state["listed"] and state["session"] is not None:
                     try:
                         await state["session"].send_tool_list_changed()
@@ -487,11 +610,23 @@ def run(agent_id: str | None = None, plugin: bool = False) -> None:
     for name in ("httpx", "httpx2", "mcp"):
         logging.getLogger(name).setLevel(logging.WARNING)
     if plugin:
+        if os.environ.get("YGG_RELAY") and plugin_host() == "antigravity":
+            # An Antigravity relay turn: `agy` takes no MCP server per run, so this server is
+            # the turn's: it acts as the agent the relay names, under the relay's lease.
+            asyncio.run(serve(store.resolve(os.environ.get("YGG_AGENT_ID") or None)))
+            return
         if os.environ.get("YGG_RELAY"):
             # A relay turn: the relay passes its own agentygg server (`--mcp-config`), so this
             # one stays empty instead of listing every tool twice.
             asyncio.run(serve_empty("Agent'Ygg tools come from the relay's own server here."))
             return
+        if plugin_host() == "antigravity":
+            _plugin_log(f"started in {os.getcwd()} (PWD {os.environ.get('PWD')})")
+        if plugin_host() == "antigravity" and store.trusted_pointer() is None:
+            # Started in the plugin's folder: the `agy` CLI's own folder (PWD) is the project.
+            pwd = os.environ.get("PWD")
+            if pwd and os.path.isdir(pwd):
+                os.chdir(pwd)
         asyncio.run(serve_plugin(plugin_identity()))
         return
     else:

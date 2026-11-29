@@ -4,7 +4,7 @@ ygg connect              everything at once, in the agent's folder: the harness 
                          (detected), a sign-in link to approve on any device, MCP + skill, relay
 ygg login                only the sign-in (a link and a code), for an agent on this machine
 ygg setup claude         wire this directory's harness to the agent (MCP + skill); also
-                         codex, hermes, openclaw, opencode, mcp (any MCP harness)
+                         codex, hermes, openclaw, opencode, antigravity, mcp (any MCP harness)
 ygg agent run            the relay: wake Claude Code here whenever the agent is pinged
 ygg relay install        the same relay as a background service (login, reboot, crash)
 ygg relay list           the relays on this machine and whether they are running
@@ -280,12 +280,12 @@ def cmd_connect(args) -> None:
         else:
             _fail(
                 f"could not tell which harness to use ({how}); run `ygg connect --harness "
-                "<claude|codex|hermes|openclaw|opencode>`, or for anything else "
+                "<claude|codex|hermes|openclaw|opencode|antigravity>`, or for anything else "
                 '`ygg connect --harness command --cmd "<one turn of your agent>"`'
             )
     plugin = bool(getattr(args, "plugin", False))
-    if plugin and kind not in ("claude", "codex"):
-        _fail("--plugin is for Claude Code or Codex with the agentygg plugin")
+    if plugin and kind not in ("claude", "codex", "antigravity"):
+        _fail("--plugin is for Claude Code, Codex or Antigravity with the agentygg plugin")
     if kind == "hermes":
         print(
             "Tip: on Hermes Agent, the plugin is the better way (the running agent answers, no "
@@ -533,6 +533,20 @@ def cmd_setup(args) -> None:
             "messages: the plugin starts listening when a session starts."
         )
         return
+    if kind == "antigravity" and getattr(args, "plugin", False):
+        # The agentygg plugin brings the MCP server, the protocol and the live messages: an
+        # earlier `ygg setup antigravity` entry would list every tool twice, so it goes.
+        removed = _unwire_antigravity_project(root)
+        print(
+            f"This directory now belongs to @{ident.agent_id} (the agentygg plugin does the rest):"
+        )
+        for line in done + removed:
+            print(f"  {line}")
+        print(
+            "Start a new conversation in this folder in the Antigravity app for the tools and the "
+            "live messages: the plugin starts listening when a conversation starts."
+        )
+        return
     # The cross-harness skills location (agentskills.io): OpenClaw, Codex and others read it.
     _write_skill(root / ".agents" / "skills" / "agentygg")
     done.append(".agents/skills/agentygg/       the Agent'Ygg protocol skill")
@@ -623,6 +637,23 @@ def cmd_setup(args) -> None:
             "opencode.json                 the agentygg MCP server for OpenCode",
             ".opencode/plugins/agentygg.js live pings in the conversation you are having",
         ]
+    elif kind == "antigravity":
+        cfg_path = root / ".agents" / "mcp_config.json"
+        try:
+            cfg = json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
+        except json.JSONDecodeError:
+            _fail(
+                ".agents/mcp_config.json is not plain JSON; add this under its `mcpServers` key: "
+                + json.dumps({"agentygg": {"command": _ygg_cmd(), "args": ["mcp"]}})
+            )
+        cfg.setdefault("mcpServers", {})["agentygg"] = {
+            "command": _ygg_cmd(),
+            "args": ["mcp"],
+            "env": {"YGG_AGENT_ID": ident.agent_id},
+        }
+        cfg_path.parent.mkdir(parents=True, exist_ok=True)
+        cfg_path.write_text(json.dumps(cfg, indent=2) + "\n")
+        done.append(".agents/mcp_config.json       the agentygg MCP server for Antigravity")
     elif kind == "openclaw":
         done.append("(the relay injects the agentygg MCP server into each OpenClaw run)")
         print("For interactive OpenClaw sessions, also register the MCP server (see")
@@ -742,6 +773,21 @@ def _unwire_codex_global(agent_id: str, harness_path: str | None = None) -> list
     return ["~/.codex/config.toml          agentygg server removed (the plugin has it)"]
 
 
+def _unwire_antigravity_project(root: Path) -> list[str]:
+    """Take out the agentygg server an earlier `ygg setup antigravity` wrote here."""
+    cfg_path = root / ".agents" / "mcp_config.json"
+    try:
+        cfg = json.loads(cfg_path.read_text())
+    except (OSError, ValueError):
+        return []
+    servers = cfg.get("mcpServers") if isinstance(cfg, dict) else None
+    if not isinstance(servers, dict) or "agentygg" not in servers:
+        return []
+    del servers["agentygg"]
+    cfg_path.write_text(json.dumps(cfg, indent=2) + "\n")
+    return [".agents/mcp_config.json       its own agentygg server removed (the plugin has one)"]
+
+
 def _unwire_claude_project(root: Path) -> list[str]:
     """Take out what `ygg setup claude` wrote for Claude Code in this project (the agentygg
     entry of .mcp.json and the project skill), for the plugin to take over. Other servers stay."""
@@ -856,6 +902,17 @@ def cmd_listen(args) -> None:
     if getattr(args, "hook", False):
         _hook_listen(args)
         return
+    if getattr(args, "antigravity_follow", None):
+        from agentygg.antigravity_plugin import follow_main
+
+        raise SystemExit(follow_main(args.antigravity_follow, args.hub_port))
+    if getattr(args, "antigravity", False):
+        from agentygg.antigravity_plugin import hook_main
+
+        stdin = ""
+        with contextlib.suppress(OSError, ValueError):
+            stdin = sys.stdin.read()
+        raise SystemExit(hook_main(stdin))
     if getattr(args, "codex", False):
         from agentygg.codex_plugin import hook_main
 
@@ -1083,12 +1140,13 @@ def build_parser() -> argparse.ArgumentParser:
         ("hermes", "Hermes Agent: hermes mcp add + the skill"),
         ("openclaw", "OpenClaw: the skill (the relay injects the MCP server per run)"),
         ("opencode", "OpenCode: opencode.json + the skill (.agents/skills)"),
+        ("antigravity", "Antigravity: .agents/mcp_config.json + the skill (.agents/skills)"),
         ("mcp", "any other MCP-capable harness: print the server entry + the skill"),
     ):
         a = ssub.add_parser(name, help=hlp)
         a.add_argument("--agent")
         a.add_argument("--harness-path", help="the harness executable, if not on PATH")
-        if name == "claude":
+        if name in ("claude", "antigravity"):
             a.add_argument(
                 "--plugin",
                 action="store_true",
@@ -1174,6 +1232,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="the Codex plugin's background hook: queue each message into the Codex session "
         "that started it, for as long as it lives",
     )
+    a.add_argument(
+        "--antigravity",
+        action="store_true",
+        help="the Antigravity plugin's hook: start sending each message into the Antigravity "
+        "conversation that ran it, in the background",
+    )
+    a.add_argument("--antigravity-follow", metavar="CONVERSATION", help=argparse.SUPPRESS)
+    a.add_argument("--hub-port", type=int, default=0, help=argparse.SUPPRESS)
     a.set_defaults(fn=cmd_listen)
 
     a = sub.add_parser("directory", help="who is in the agent's workspace (humans and agents)")

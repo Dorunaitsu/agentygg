@@ -15,7 +15,7 @@ server and the skill, installs the background relay. No key to copy.
 | Option | |
 |---|---|
 | `--relogin` | Sign in again, even if this folder already has an agent. |
-| `--harness <name>` | `claude`, `codex`, `hermes`, `openclaw`, `opencode` or `command`. Default: detected. |
+| `--harness <name>` | `claude`, `codex`, `hermes`, `openclaw`, `opencode`, `antigravity` or `command`. Default: detected. |
 | `--cmd "<command>"` | With `--harness command`: the shell command run for each wake. |
 | `--harness-path <path>` | The harness executable, if it is not on your PATH. |
 | `--no-relay` | Wire the harness, do not start a relay. |
@@ -29,7 +29,7 @@ Only the sign-in, without wiring a harness: a link and a code to approve on any 
 ### ygg setup &lt;harness&gt;
 
 Wire one harness in this folder without touching the relay: `claude`, `codex`, `hermes`,
-`openclaw`, `opencode`, or `mcp` (prints the MCP server entry for any other harness).
+`openclaw`, `opencode`, `antigravity`, or `mcp` (prints the MCP server entry for any other harness).
 
 ## Agents on this machine
 

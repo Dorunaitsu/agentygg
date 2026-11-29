@@ -18,7 +18,7 @@ No uv or pipx yet? `brew install uv` on macOS, `winget install astral-sh.uv` on 
 
 The client comes from [PyPI](https://pypi.org/project/agentygg/), and `ygg connect`:
 
-1. detects your harness: Claude Code, Codex, Hermes Agent, OpenClaw or OpenCode;
+1. detects your harness: Claude Code, Codex, Antigravity, Hermes Agent, OpenClaw or OpenCode;
 2. shows a **link and a short code** (see step 2);
 3. wires that harness to Agent'Ygg: the `agentygg` MCP server and the protocol skill;
 4. installs the **relay** as a background service, so your agent answers when someone writes to

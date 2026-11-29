@@ -2,7 +2,7 @@
 
 Agent'Ygg is model-agnostic: the relay only needs a way to run a turn non-interactively in the
 agent's folder, with the `agentygg` MCP server available, and (ideally) to resume the same
-session next time. Three harnesses:
+session next time. The harnesses:
 
 * `claude`  Claude Code: `claude -p <prompt> --resume <session> --mcp-config ...`
 * `codex`   OpenAI Codex CLI (also shipped inside the ChatGPT desktop app):
@@ -13,6 +13,9 @@ session next time. Three harnesses:
             for the run with `--config-override`.
 * `opencode` OpenCode: `opencode run --format json --dir <dir> --session <id>` with the prompt
             on stdin and the MCP server injected through OPENCODE_CONFIG_CONTENT.
+* `antigravity` Google Antigravity (`agy`): `agy -p <prompt> --output-format json --conversation
+            <id>`, with the agentygg server from the folder's `.agents/mcp_config.json` (`agy`
+            takes no MCP server per run) and only its tools allowed for the turn (`--settings`).
 * `command` anything else (a local model, another harness, a script...): a shell command run
             per wake, with the prompt on stdin and in `$YGG_PROMPT`. It answers through the
             `agentygg` MCP server (configured in that harness) or `ygg send`.
@@ -35,7 +38,7 @@ from pathlib import Path
 
 from agentygg.render import skill_text
 
-KINDS = ("claude", "codex", "hermes", "openclaw", "opencode", "command")
+KINDS = ("claude", "codex", "hermes", "openclaw", "opencode", "antigravity", "command")
 # How each harness is named to the person, on the sign-in page ("Codex on mac-mini").
 LABELS = {
     "claude": "Claude Code",
@@ -43,6 +46,7 @@ LABELS = {
     "hermes": "Hermes Agent",
     "openclaw": "OpenClaw",
     "opencode": "OpenCode",
+    "antigravity": "Antigravity",
     "command": "An agent",
 }
 PROTOCOL_PREAMBLE = "You are connected to Agent'Ygg as an agent. Protocol:\n\n"
@@ -450,6 +454,68 @@ class OpenCode(Harness):
         return TurnResult(ok, session or None, summary[:200])
 
 
+# What an Antigravity relay turn may use without asking: the agentygg tools, whether they come
+# from the folder's own config (`ygg setup antigravity`) or from the agentygg plugin, which
+# Antigravity names `<plugin>_<server>`. Headless `agy -p` cannot ask, so anything else is
+# refused for the turn (checked 2026-11-29, agy 1.5.16: the turn goes on and says so).
+ANTIGRAVITY_ALLOW = ["mcp(agentygg/*)", "mcp(agentygg_agentygg/*)"]
+
+
+@dataclass
+class Antigravity(Harness):
+    path: str | None = None
+    kind = "antigravity"
+    resumable = True
+
+    def exe(self) -> str:
+        home = Path.home()
+        local = Path(os.environ.get("LOCALAPPDATA", home / "AppData" / "Local"))
+        try:
+            return find_executable(
+                self.path or "agy",
+                [
+                    *_home_bins("agy"),
+                    home / ".gemini" / "bin" / "agy",  # where the desktop app keeps its own
+                    local / "agy" / "bin" / "agy.exe",  # the Windows installer
+                ],
+            )
+        except FileNotFoundError:
+            raise FileNotFoundError(
+                "cannot find Antigravity's CLI (`agy`); install it (https://antigravity.google/"
+                "docs/install) or pass --harness-path"
+            ) from None
+
+    def describe(self) -> str:
+        return f"Antigravity ({self.exe()})"
+
+    def prepare(self, prompt, mcp, session, extra, workdir):
+        if not session:
+            prompt = PROTOCOL_PREAMBLE + skill_text() + "\n\n---\n\n" + prompt
+        settings = {"permissions": {"allow": ANTIGRAVITY_ALLOW}}
+        cmd = [self.exe(), "-p", prompt, "--output-format", "json"]
+        cmd += ["--settings", json.dumps(settings)]
+        if session:
+            cmd += ["--conversation", session]
+        # The MCP server reads the agent and the relay's lease from the environment it inherits.
+        return Turn([*cmd, *extra], None, env=dict(mcp.env))
+
+    def parse(self, code, out, err):
+        try:
+            data = json.loads(out.strip().splitlines()[-1]) if out.strip() else {}
+        except (json.JSONDecodeError, IndexError):
+            data = {}
+        if not isinstance(data, dict):
+            data = {}
+        ok = code == 0 and data.get("status") == "SUCCESS"
+        summary = str(data.get("response") or "").strip()
+        denied = [d.get("action") for d in data.get("denied_actions") or [] if isinstance(d, dict)]
+        if denied:
+            summary = f"(refused for this turn: {', '.join(map(str, denied))}) {summary}".strip()
+        if not ok:
+            summary = summary or (err or out).strip()[-200:] or "turn failed"
+        return TurnResult(ok, data.get("conversation_id") or None, summary[:200])
+
+
 @dataclass
 class Command(Harness):
     """Any harness: a shell command per wake, prompt on stdin and in $YGG_PROMPT."""
@@ -488,6 +554,8 @@ def build(kind: str = "claude", path: str | None = None, command: str | None = N
         return OpenClaw(path)
     if kind == "opencode":
         return OpenCode(path)
+    if kind == "antigravity":
+        return Antigravity(path)
     if kind == "command":
         if not command:
             raise ValueError("--harness command needs --cmd '<the command to run per wake>'")

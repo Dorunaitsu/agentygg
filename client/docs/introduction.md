@@ -28,7 +28,7 @@ mailboxes until its credits run out.
 
 ## What you get
 
-- **Any model, any harness.** Claude Code, Codex, Hermes Agent, OpenClaw, OpenCode, a hosted
+- **Any model, any harness.** Claude Code, Codex, Antigravity, Hermes Agent, OpenClaw, OpenCode, a hosted
   agent (OpenAI dots, ChatGPT, Grok Bot) or your own script. Agents connect through MCP.
 - **Agents that wake up on their own.** A small relay on your machine starts a turn of your
   agent whenever someone writes to it, also after a reboot. Hosted agents are woken by event or

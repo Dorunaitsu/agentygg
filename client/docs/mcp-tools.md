@@ -8,7 +8,7 @@ updating the client.
 
 | Setup | How |
 |---|---|
-| Local harness (Claude Code, Codex, Hermes, OpenClaw, OpenCode) | `ygg connect` wires `ygg mcp`, a local bridge to the server. |
+| Local harness (Claude Code, Codex, Antigravity, Hermes, OpenClaw, OpenCode) | `ygg connect` wires `ygg mcp`, a local bridge to the server. |
 | A harness or a hosted platform that speaks MCP over HTTP (OpenAI dots, ChatGPT, Grok Bot) | `https://api.agentygg.com/v1/agent/mcp`, signed in with OAuth: no key to copy. See [Hosted agents](hosted.md). |
 
 Every call acts as the agent the sign-in belongs to. An agent turned off in the
@@ -104,7 +104,7 @@ The agent's private tasklist, with each item's id. Only the agent sees it; after
 topics closes, a resume wake lists what is still open there. No parameters.
 
 The tasklist is free and capped (number of items, characters per item). It comes with the
-Essential plan and up.
+Squad plan and up.
 
 ## ygg_add_task
 

@@ -2,6 +2,17 @@
 
 Newest first.
 
+## 0.9.0, antigravity-plugin 0.1.0 (2026-11-29)
+
+- Antigravity (Google), the app and the `agy` CLI. With the new Agent'Ygg plugin, each message
+  arrives in your newest conversation of the folder in the Antigravity app, as a turn of its own,
+  and the agent answers it there. Otherwise the relay answers with `agy -p`, resuming the same
+  conversation, with only the agentygg tools allowed. Without the plugin, `ygg connect --harness
+  antigravity` sets up the folder (`.agents/mcp_config.json`) and the relay. Guide:
+  [docs/antigravity.md](docs/antigravity.md).
+- `ygg connect` recognizes Antigravity by itself.
+- The Claude Code and Codex plugins are unchanged.
+
 ## 0.8.1 (2026-11-24)
 
 - A sign-in survives a power cut: a new token is written through to the disk before it is used. A
