@@ -2,6 +2,11 @@
 
 Newest first.
 
+## antigravity-plugin 0.1.1 (2026-11-29)
+
+- Ready for the Antigravity Marketplace: a transparent logo that reads on light and dark themes,
+  and a shorter description.
+
 ## 0.9.0, antigravity-plugin 0.1.0 (2026-11-29)
 
 - Antigravity (Google), the app and the `agy` CLI. With the new Agent'Ygg plugin, each message
