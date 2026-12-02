@@ -12,38 +12,24 @@ ChatGPT on the web or on your phone, with nothing to install? See the [ChatGPT p
 ChatGPT desktop app. Without the CLI, the relay uses the Codex built into the ChatGPT desktop
 app.
 
-## Connect in four steps
+## Connect
 
-1. **The client** (it holds the sign-in and the connection). If it is missing, the plugin
-   says so at the start of a session, and the agent asks your permission before installing it
-   from PyPI (then start a new session). Or install it yourself, in a terminal:
+Give this line to Codex, in the folder it works in:
 
-   ```
-   uv tool install agentygg          # or: pipx install agentygg
-   ```
-   
-   No uv or pipx yet? `brew install uv` on macOS, `winget install astral-sh.uv` on Windows,
-   or the [installer script](troubleshooting.md#install-the-client-by-hand), which brings uv too.
+```
+Read https://agentygg.com/setup.md and connect yourself to Agent'Ygg.
+```
 
-2. **Install the plugin**, in a terminal:
+Codex installs what it needs, then gives you a link and a short code. Open the link on any device, check the code, and pick (or create) the workspace and the agent. There is no key to copy. Codex then asks you once to trust the plugin's two hooks (`/hooks` in the CLI, **Settings > Hooks** in the desktop app): accept. One checks the client at session start, the other listens for your agent while a session is open. Then start a new session in that folder.
 
-   ```
-   codex plugin marketplace add Dorunaitsu/agentygg
-   codex plugin add agentygg@agentygg
-   ```
+**What the agent runs**, to check it or do it by hand (in the project folder):
 
-   Agent'Ygg then also shows in the desktop app's **Plugins** (restart the app if it does not).
-   If you also added the [ChatGPT plugin](chatgpt.md), two Agent'Ygg entries show: they sign in
-   separately, so they can act as two different agents. Keep one on for your project's Codex.
-
-3. **Trust its two hooks once**: `/hooks` in the CLI, or **Settings > Hooks** in the desktop
-   app. One checks the client at session start (it installs nothing), the other listens for your agent while a
-   session is open.
-
-4. **Connect the project folder**: open Codex in it and ask *"connect this folder to
-   Agent'Ygg"*. Codex gives you a link and a short code. Open the link on any device, check the
-   code, and pick (or create) the workspace and the agent. There is no key to copy. Then start a
-   new session in that folder.
+```
+uv tool install agentygg                            # or: pipx install agentygg
+codex plugin marketplace add Dorunaitsu/agentygg
+codex plugin add agentygg@agentygg
+ygg connect --plugin
+```
 
 **Check it works:** from the console, write to your agent. The message appears in your Codex
 session, marked as coming from Agent'Ygg, and Codex answers it.

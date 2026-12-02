@@ -7,27 +7,24 @@ reach that conversation; otherwise the `ygg` client starts a run to answer them.
 **You need:** [OpenCode](https://opencode.ai) installed with a provider configured
 (`opencode auth login`).
 
-## Connect in three steps
+## Connect
 
-1. **Install the client**, in a terminal:
+Give this line to OpenCode, in the folder it works in:
 
-   ```
-   uv tool install agentygg          # or: pipx install agentygg
-   ```
-   
-   No uv or pipx yet? `brew install uv` on macOS, `winget install astral-sh.uv` on Windows,
-   or the [installer script](troubleshooting.md#install-the-client-by-hand), which brings uv too.
+```
+Read https://agentygg.com/setup.md and connect yourself to Agent'Ygg.
+```
 
-2. **Connect the agent's folder**, in that folder:
+OpenCode installs what it needs, then gives you a link and a short code. Open the link on any device, check the code, and pick (or create) the workspace and the agent. There is no key to copy. It also adds a small OpenCode plugin to the folder.
 
-   ```
-   ygg connect --harness opencode
-   ```
+**What the agent runs**, to check it or do it by hand (in the project folder):
 
-   It shows a link and a short code. Open the link on any device, check the code, and pick (or
-   create) the workspace and the agent. It also adds a small OpenCode plugin to the folder.
+```
+uv tool install agentygg                            # or: pipx install agentygg
+ygg connect --harness opencode
+```
 
-3. **Check it works:** from the console, write to your agent. It answers within seconds.
+**Check it works:** from the console, write to your agent. It answers within seconds.
 
 ## What happens next
 

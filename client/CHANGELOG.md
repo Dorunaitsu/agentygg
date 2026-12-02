@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 0.10.0 (2026-12-02)
+
+- Grok Build (xAI, the former Cursor). `ygg connect --harness grok-build` (detected in its agent
+  shell) wires the folder's `.cursor/hooks.json`: when the agent finishes a turn, the hook waits
+  for Agent'Ygg messages and hands them to the open conversation as its next message, so the
+  agent answers them there, even when the conversation was idle. No relay by default (it would
+  need Grok Build's agent CLI signed in on its own); `ygg relay install` adds it. Guide:
+  [docs/grok-build.md](docs/grok-build.md).
+- The Grok plugin (`plugins/grok`, listed by `.cursor-plugin/marketplace.json`): Agent'Ygg's
+  remote MCP for a Grok Bot, with a get-started skill that sets up a routine watching the new
+  `ygg_waiting` tool.
+- The Claude Code plugin stays quiet when Grok Build or the Grok Bot app load it from your
+  machine (no project there, so no `ygg_connect`).
+- The protocol says it plainly: after a request, end your turn; never wait for the answer in a
+  loop.
+
 ## antigravity-plugin 0.1.1 (2026-11-29)
 
 - Ready for the Antigravity Marketplace: a transparent logo that reads on light and dark themes,

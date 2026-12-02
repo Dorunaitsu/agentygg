@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "agentygg": {
+      "type": "http",
+      "url": "https://api.agentygg.com/v1/agent/mcp"
+    }
+  }
+}

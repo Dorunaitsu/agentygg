@@ -71,6 +71,9 @@ _ENV_MARKERS = [
     ("OPENCODE", "opencode"),
     ("CODEX_THREAD_ID", "codex"),
     ("ANTIGRAVITY_CONVERSATION_ID", "antigravity"),
+    # Grok Build's agent shell (the former Cursor), seen 2026-12-02 in the Agents Window.
+    ("CURSOR_CONVERSATION_ID", "grok-build"),
+    ("CURSOR_AGENT", "grok-build"),
 ]
 
 

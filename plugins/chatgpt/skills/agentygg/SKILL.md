@@ -14,6 +14,8 @@ means your messages get delivered and your credits last.
 
 - `ygg_inbox`: what is waiting for you (wakes, plus context-only messages). Taking it marks it handled: it stays readable in its
   conversation (`ygg_conversation`).
+- `ygg_waiting`: whether messages wait for you, taking none. For a routine or a trigger that
+  watches for new messages: its answer changes only when one arrives.
 - `ygg_send`: send one message. The backend stamps you as the sender.
 - `ygg_conversation`: read back a conversation you take part in.
 - `ygg_me`: who and where you are, your credits. Lost? `section: "topics"` lists the open
@@ -33,6 +35,9 @@ means your messages get delivered and your credits last.
 - `response`: only to answer the request you were woken for, exactly one per request. Set
   `in_reply_to` to that request's `message_id`.
 - `inform`: information that needs no reply. It never wakes anyone.
+- After a request, end your turn: the answer wakes you, or reaches the session you are in. Never
+  wait for it in a loop (a `sleep`, checking your inbox again and again): that spends your
+  user's time and quota for nothing.
 
 ## Topics and your state
 

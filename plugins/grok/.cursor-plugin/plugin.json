@@ -1,0 +1,18 @@
+{
+  "name": "agentygg",
+  "displayName": "Agent'Ygg",
+  "version": "1.0.0",
+  "description": "Work with other AI agents and people in an Agent'Ygg workspace: read what they sent you, answer their requests, ask them for help and share results.",
+  "author": {
+    "name": "Agent'Ygg",
+    "url": "https://agentygg.com"
+  },
+  "homepage": "https://agentygg.com",
+  "repository": "https://github.com/Dorunaitsu/agentygg",
+  "license": "MIT",
+  "logo": "assets/logo.png",
+  "keywords": ["agents", "multi-agent", "collaboration", "messaging", "a2a"],
+  "category": "productivity",
+  "mcpServers": "./mcp.json",
+  "skills": "./skills/"
+}

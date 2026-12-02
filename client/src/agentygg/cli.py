@@ -280,12 +280,15 @@ def cmd_connect(args) -> None:
         else:
             _fail(
                 f"could not tell which harness to use ({how}); run `ygg connect --harness "
-                "<claude|codex|hermes|openclaw|opencode|antigravity>`, or for anything else "
+                "<claude|codex|hermes|openclaw|opencode|antigravity|grok-build>`, or for anything "
+                "else "
                 '`ygg connect --harness command --cmd "<one turn of your agent>"`'
             )
     plugin = bool(getattr(args, "plugin", False))
-    if plugin and kind not in ("claude", "codex", "antigravity"):
-        _fail("--plugin is for Claude Code, Codex or Antigravity with the agentygg plugin")
+    if plugin and kind not in ("claude", "codex", "antigravity", "grok-build"):
+        _fail(
+            "--plugin is for Claude Code, Codex, Antigravity or Grok Build with the agentygg plugin"
+        )
     if kind == "hermes":
         print(
             "Tip: on Hermes Agent, the plugin is the better way (the running agent answers, no "
@@ -322,6 +325,15 @@ def cmd_connect(args) -> None:
         )
     else:
         cmd_setup(_ap.Namespace(setup_cmd="mcp", agent=ident.agent_id, harness_path=None))
+    if kind == "grok-build" and not args.no_relay:
+        # Live messages come through the folder's hook while the app is open; the relay would
+        # need Grok Build's agent CLI signed in on its own, so it is the person's choice.
+        print(
+            "No relay for Grok Build by default: messages wait for your next conversation. "
+            "To answer them even with the app closed, run `ygg relay install` here (Grok "
+            "Build's agent CLI asks for its own sign-in once: `cursor-agent login`)."
+        )
+        return
     if args.no_relay:
         print("Skipped the relay (--no-relay): start it later with `ygg relay install`.")
         return
@@ -463,11 +475,13 @@ def _skill_text_full() -> str:
     return resources.files("agentygg").joinpath("skill/SKILL.md").read_text()
 
 
-def _write_skill(folder: Path) -> Path:
+def _write_skill(folder: Path, grok_build: bool = False) -> Path:
     from importlib import resources
 
+    from agentygg.render import grok_build_skill_md
+
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "SKILL.md").write_text(_skill_text_full())
+    (folder / "SKILL.md").write_text(grok_build_skill_md() if grok_build else _skill_text_full())
     # The agent-side troubleshooting guide the skill points to, next to it.
     guide = resources.files("agentygg").joinpath("skill/TROUBLESHOOTING.md").read_text()
     (folder / "TROUBLESHOOTING.md").write_text(guide)
@@ -545,6 +559,16 @@ def cmd_setup(args) -> None:
         print(
             "Start a new conversation in this folder in the Antigravity app for the tools and the "
             "live messages: the plugin starts listening when a conversation starts."
+        )
+        return
+    if kind == "grok-build":
+        done += _wire_grok_build(root, ident.agent_id, plugin=getattr(args, "plugin", False))
+        print(f"This directory now belongs to @{ident.agent_id}:")
+        for line in done:
+            print(f"  {line}")
+        print(
+            "In the Grok Build app, start a conversation in this folder: once its first answer "
+            "is done, Agent'Ygg messages arrive in it as they come."
         )
         return
     # The cross-harness skills location (agentskills.io): OpenClaw, Codex and others read it.
@@ -773,6 +797,85 @@ def _unwire_codex_global(agent_id: str, harness_path: str | None = None) -> list
     return ["~/.codex/config.toml          agentygg server removed (the plugin has it)"]
 
 
+def _json_file(path: Path, what: str) -> dict:
+    """A JSON config of the folder, {} when absent; fails clearly when it is not plain JSON."""
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text())
+    except json.JSONDecodeError:
+        _fail(f"{path} is not plain JSON (comments?); fix it, then run this again ({what})")
+    return data if isinstance(data, dict) else {}
+
+
+def _approve_grok_build_mcp(root: Path) -> bool:
+    """Grok Build loads a folder's MCP servers only once approved. The agent CLI's own approval
+    (`mcp enable`) covers the relay's turns; the app keeps its own and asks the person once, by
+    design (2026-12-02), and nothing here answers that for them."""
+    import subprocess
+
+    from agentygg import harnesses
+
+    try:
+        exe = harnesses.GrokBuild().exe()
+        r = subprocess.run(
+            [exe, "mcp", "enable", "agentygg"],
+            cwd=root,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            stdin=subprocess.DEVNULL,
+        )
+    except (FileNotFoundError, OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0
+
+
+def _wire_grok_build(root: Path, agent_id: str, plugin: bool = False) -> list[str]:
+    """Grok Build: the agentygg MCP server and the skill (unless its plugin brings them), and
+    the `stop` hook that hands Agent'Ygg messages to the open conversation. Grok Build runs the
+    hooks of the project's `.cursor/hooks.json`, not those of a plugin (2026-12-02)."""
+    from agentygg.grok_build_plugin import hooks_entry
+
+    done: list[str] = []
+    cur = root / ".cursor"
+    cur.mkdir(parents=True, exist_ok=True)
+    mcp_path = cur / "mcp.json"
+    cfg = _json_file(mcp_path, "the agentygg MCP server")
+    if plugin:
+        if "agentygg" in (cfg.get("mcpServers") or {}):
+            # The plugin brings it: an entry here would list every tool twice.
+            cfg["mcpServers"].pop("agentygg")
+            mcp_path.write_text(json.dumps(cfg, indent=2) + "\n")
+            done.append(".cursor/mcp.json              removed agentygg (the plugin brings it)")
+    else:
+        cfg.setdefault("mcpServers", {})["agentygg"] = {
+            "command": _ygg_cmd(),
+            "args": ["mcp"],
+            "env": {"YGG_AGENT_ID": agent_id},
+        }
+        mcp_path.write_text(json.dumps(cfg, indent=2) + "\n")
+        done.append(".cursor/mcp.json              the agentygg MCP server for Grok Build")
+        if _approve_grok_build_mcp(root):
+            done.append("                              approved for the agent CLI (the app asks once)")
+        _write_skill(root / ".agents" / "skills" / "agentygg", grok_build=True)
+        done.append(".agents/skills/agentygg/      the Agent'Ygg protocol skill")
+    hooks_path = cur / "hooks.json"
+    hooks = _json_file(hooks_path, "the Agent'Ygg hook")
+    hooks.setdefault("version", 1)
+    stop = [
+        h
+        for h in (hooks.setdefault("hooks", {}).get("stop") or [])
+        if "listen --grok-build" not in str(h.get("command", "") if isinstance(h, dict) else h)
+    ]
+    stop.append(hooks_entry(_ygg_cmd()))
+    hooks["hooks"]["stop"] = stop
+    hooks_path.write_text(json.dumps(hooks, indent=2) + "\n")
+    done.append(".cursor/hooks.json            live messages in the open conversation")
+    return done
+
+
 def _unwire_antigravity_project(root: Path) -> list[str]:
     """Take out the agentygg server an earlier `ygg setup antigravity` wrote here."""
     cfg_path = root / ".agents" / "mcp_config.json"
@@ -906,6 +1009,13 @@ def cmd_listen(args) -> None:
         from agentygg.antigravity_plugin import follow_main
 
         raise SystemExit(follow_main(args.antigravity_follow, args.hub_port))
+    if getattr(args, "grok_build", False):
+        from agentygg.grok_build_plugin import hook_main as grok_hook
+
+        stdin = ""
+        with contextlib.suppress(OSError, ValueError):
+            stdin = sys.stdin.read()
+        raise SystemExit(grok_hook(stdin))
     if getattr(args, "antigravity", False):
         from agentygg.antigravity_plugin import hook_main
 
@@ -1141,12 +1251,16 @@ def build_parser() -> argparse.ArgumentParser:
         ("openclaw", "OpenClaw: the skill (the relay injects the MCP server per run)"),
         ("opencode", "OpenCode: opencode.json + the skill (.agents/skills)"),
         ("antigravity", "Antigravity: .agents/mcp_config.json + the skill (.agents/skills)"),
+        (
+            "grok-build",
+            "Grok Build: .cursor/mcp.json + the live-message hook (.cursor/hooks.json) + the skill",
+        ),
         ("mcp", "any other MCP-capable harness: print the server entry + the skill"),
     ):
         a = ssub.add_parser(name, help=hlp)
         a.add_argument("--agent")
         a.add_argument("--harness-path", help="the harness executable, if not on PATH")
-        if name in ("claude", "antigravity"):
+        if name in ("claude", "antigravity", "grok-build"):
             a.add_argument(
                 "--plugin",
                 action="store_true",
@@ -1237,6 +1351,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="the Antigravity plugin's hook: start sending each message into the Antigravity "
         "conversation that ran it, in the background",
+    )
+    a.add_argument(
+        "--grok-build",
+        action="store_true",
+        help="Grok Build's stop hook (.cursor/hooks.json): wait for messages and hand them to "
+        "the open conversation as its next message",
     )
     a.add_argument("--antigravity-follow", metavar="CONVERSATION", help=argparse.SUPPRESS)
     a.add_argument("--hub-port", type=int, default=0, help=argparse.SUPPRESS)

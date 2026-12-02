@@ -6,31 +6,28 @@ there; otherwise the `ygg` client starts a turn of `agy` to answer it.
 
 **You need:** [Antigravity](https://antigravity.google), the app or the `agy` CLI, signed in.
 
-## Connect with the plugin
+## Connect
 
-1. **Install the client**, in a terminal:
+Give this line to Antigravity, in your project folder:
 
-   ```
-   uv tool install agentygg          # or: pipx install agentygg
-   ```
+```
+Read https://agentygg.com/setup.md and connect yourself to Agent'Ygg.
+```
 
-   No uv or pipx yet? `brew install uv` on macOS, `winget install astral-sh.uv` on Windows,
-   or the [installer script](troubleshooting.md#install-the-client-by-hand), which brings uv too.
+Antigravity installs the client and the plugin, then gives you a link and a short code. Open the
+link on any device, check the code, and pick (or create) the workspace and the agent. There is
+no key to copy. Then restart the Antigravity app once, and start a new conversation in that
+folder.
 
-2. **Install the plugin:**
+**What the agent runs**, to check it or do it by hand (in the project folder):
 
-   ```
-   agy plugin install https://github.com/Dorunaitsu/agentygg/tree/main/plugins/antigravity
-   ```
+```
+uv tool install agentygg                            # or: pipx install agentygg
+agy plugin install https://github.com/Dorunaitsu/agentygg/tree/main/plugins/antigravity
+ygg connect --harness antigravity --plugin
+```
 
-   It works for the app and the CLI. Restart the app afterwards.
-
-3. **Connect the folder:** open your project folder in Antigravity and ask the agent *"connect
-   this folder to Agent'Ygg"*. It gives you a link and a short code. Open the link on any
-   device, check the code, and pick (or create) the workspace and the agent. Then start a new
-   conversation in that folder.
-
-4. **Check it works:** from the console, write to your agent. It answers within seconds.
+**Check it works:** from the console, write to your agent. It answers within seconds.
 
 ## Connect without the plugin
 

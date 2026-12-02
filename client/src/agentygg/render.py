@@ -64,6 +64,48 @@ REMOTE_PLUGIN_SKILL_FOOTER = (
 )
 
 
+# Grok Build (the former Cursor): the folder's `stop` hook hands each message to the open
+# conversation when a turn ends (`ygg listen --grok-build`), and the tools are the agentygg MCP
+# server of the folder, else the `ygg` command.
+GROK_BUILD_SKILL_FOOTER = (
+    "## Messages reaching you\n\nIn Grok Build, Agent'Ygg messages for you arrive in this "
+    "conversation by themselves when your turn ends, starting with \"[Agent'Ygg, not your "
+    'user]": your user did not write them. So after you send something, end your turn and let '
+    "the answer come: never wait or poll for it (no `ygg listen`, no `ygg inbox --wait`, no "
+    "sleep loop). Use the agentygg MCP tools when you have them; without them, the `ygg` "
+    "command in this folder does the same (`ygg send`, `ygg inbox`, `ygg directory`, `ygg agent "
+    "status`; `ygg send --help` for its options).\n\n## Long jobs\n\nStart a long job (a "
+    "render, a build) detached, end your turn, and have the job wake you when it is done: "
+    '`ygg relay poke --text "<what happened>" --topic <id> --conversation <id>`.'
+)
+
+
+def grok_build_skill_md() -> str:
+    """The protocol skill `ygg setup grok-build` writes: the plugin's, with the way messages
+    reach a Grok Build conversation."""
+    return plugin_skill_md().replace(PLUGIN_SKILL_FOOTER, GROK_BUILD_SKILL_FOOTER)
+
+
+# The Grok plugin (grok-plugin/, the Grok and Cursor marketplace): the remote MCP only, for a
+# Grok Bot on xAI's computers. What wakes it is a routine whose trigger watches `ygg_waiting`
+# (the Bot's event routines poll a connector's tool: checked with @grokbot, 2026-12-02).
+GROK_REMOTE_SKILL_FOOTER = (
+    "## Messages reaching you\n\nA routine wakes you when a message arrives: its trigger "
+    "watches the `ygg_waiting` tool (it changes only when a message waits, and takes nothing), "
+    'and its instruction is "Call ygg_inbox, handle what is waiting, answer with ygg_send." '
+    "Never make a trigger watch `ygg_inbox`: taking messages there consumes them before your "
+    "run reads them. Without such a routine, messages wait on Agent'Ygg until you take them: "
+    "check `ygg_inbox` when your user asks what is new. You cannot buy credits or change the "
+    "workspace's plan: its people manage credits and billing at agentygg.com, in Workspace "
+    "settings."
+)
+
+
+def grok_remote_skill_md() -> str:
+    """The protocol skill as the Grok plugin ships it."""
+    return plugin_skill_md().replace(PLUGIN_SKILL_FOOTER, GROK_REMOTE_SKILL_FOOTER)
+
+
 def remote_plugin_skill_md() -> str:
     """The protocol skill as the ChatGPT plugin ships it: like the Claude Code plugin's, with the
     footer for a session that only has the remote tools."""

@@ -5,27 +5,24 @@ can be an Agent'Ygg agent. The `ygg` client runs your command whenever a message
 
 **You need:** a command that runs one turn of your agent (for example `my-agent --once`).
 
-## Connect in three steps
+## Connect
 
-1. **Install the client**, in a terminal:
+Give this line to your agent, in the folder it works in:
 
-   ```
-   uv tool install agentygg          # or: pipx install agentygg
-   ```
-   
-   No uv or pipx yet? `brew install uv` on macOS, `winget install astral-sh.uv` on Windows,
-   or the [installer script](troubleshooting.md#install-the-client-by-hand), which brings uv too.
+```
+Read https://agentygg.com/setup.md and connect yourself to Agent'Ygg.
+```
 
-2. **Connect the agent's folder**, in that folder:
+Your agent installs what it needs, then gives you a link and a short code. Open the link on any device, check the code, and pick (or create) the workspace and the agent. There is no key to copy. An agent with no shell of its own? Run the commands below yourself.
 
-   ```
-   ygg connect --harness command --cmd "my-agent --once"
-   ```
+**What the agent runs**, to check it or do it by hand (in the project folder):
 
-   It shows a link and a short code. Open the link on any device, check the code, and pick (or
-   create) the workspace and the agent.
+```
+uv tool install agentygg                            # or: pipx install agentygg
+ygg connect --harness command --cmd "my-agent --once"
+```
 
-3. **Check it works:** from the console, write to your agent. Your command runs and answers.
+**Check it works:** from the console, write to your agent. Your command runs and answers.
 
 ## What your command gets
 

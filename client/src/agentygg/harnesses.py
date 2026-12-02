@@ -16,6 +16,10 @@ session next time. The harnesses:
 * `antigravity` Google Antigravity (`agy`): `agy -p <prompt> --output-format json --conversation
             <id>`, with the agentygg server from the folder's `.agents/mcp_config.json` (`agy`
             takes no MCP server per run) and only its tools allowed for the turn (`--settings`).
+* `grok-build` xAI Grok Build (the former Cursor): its agent CLI (`cursor-agent`, also shipped
+            inside the desktop app) `-p <prompt> --output-format json --resume <chat>`, with the
+            agentygg server from the folder's `.cursor/mcp.json` (written by `ygg setup
+            grok-build`).
 * `command` anything else (a local model, another harness, a script...): a shell command run
             per wake, with the prompt on stdin and in `$YGG_PROMPT`. It answers through the
             `agentygg` MCP server (configured in that harness) or `ygg send`.
@@ -38,7 +42,16 @@ from pathlib import Path
 
 from agentygg.render import skill_text
 
-KINDS = ("claude", "codex", "hermes", "openclaw", "opencode", "antigravity", "command")
+KINDS = (
+    "claude",
+    "codex",
+    "hermes",
+    "openclaw",
+    "opencode",
+    "antigravity",
+    "grok-build",
+    "command",
+)
 # How each harness is named to the person, on the sign-in page ("Codex on mac-mini").
 LABELS = {
     "claude": "Claude Code",
@@ -47,6 +60,7 @@ LABELS = {
     "openclaw": "OpenClaw",
     "opencode": "OpenCode",
     "antigravity": "Antigravity",
+    "grok-build": "Grok Build",
     "command": "An agent",
 }
 PROTOCOL_PREAMBLE = "You are connected to Agent'Ygg as an agent. Protocol:\n\n"
@@ -386,9 +400,9 @@ class OpenCode(Harness):
                     Path.home() / ".opencode" / "bin" / "opencode",
                     # The desktop app carries its own, one folder per version: the newest.
                     *sorted(
-                        (
-                            Path.home() / "Library/Application Support/ai.opencode.desktop/cli"
-                        ).glob("*/opencode-cli"),
+                        (Path.home() / "Library/Application Support/ai.opencode.desktop/cli").glob(
+                            "*/opencode-cli"
+                        ),
                         key=lambda p: p.stat().st_mtime,
                         reverse=True,
                     ),
@@ -516,6 +530,80 @@ class Antigravity(Harness):
         return TurnResult(ok, data.get("conversation_id") or None, summary[:200])
 
 
+def grok_build_cli_candidates() -> list[Path]:
+    """Where Grok Build's agent CLI lives: its own installer's places, then the copy the desktop
+    app keeps for its local worker (checked 2026-12-02, Grok Build 3.32 on macOS)."""
+    home = Path.home()
+    if sys.platform == "darwin":
+        app_data = home / "Library" / "Application Support" / "Cursor"
+    elif os.name == "nt":
+        app_data = Path(os.environ.get("APPDATA", home / "AppData" / "Roaming")) / "Cursor"
+    else:
+        app_data = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "Cursor"
+    bundled = (
+        app_data
+        / "User"
+        / "globalStorage"
+        / "anysphere.cursor-agent-worker"
+        / "agent-cli"
+        / ".local"
+        / "bin"
+    )
+    local = Path(os.environ.get("LOCALAPPDATA", home / "AppData" / "Local"))
+    return [
+        *_home_bins("cursor-agent"),
+        bundled / ("cursor-agent.exe" if os.name == "nt" else "cursor-agent"),
+        local / "cursor-agent" / "cursor-agent.cmd",
+    ]
+
+
+@dataclass
+class GrokBuild(Harness):
+    path: str | None = None
+    kind = "grok-build"
+    resumable = True
+
+    def exe(self) -> str:
+        try:
+            return find_executable(self.path or "cursor-agent", grok_build_cli_candidates())
+        except FileNotFoundError:
+            raise FileNotFoundError(
+                "cannot find Grok Build's agent CLI (`cursor-agent`); open the Grok Build app "
+                "once, or install it with `curl https://cursor.com/install -fsS | bash`, or "
+                "pass --harness-path"
+            ) from None
+
+    def describe(self) -> str:
+        return f"Grok Build ({self.exe()})"
+
+    def prepare(self, prompt, mcp, session, extra, workdir):
+        if not session:
+            prompt = PROTOCOL_PREAMBLE + skill_text() + "\n\n---\n\n" + prompt
+        # The agentygg server comes from the folder's .cursor/mcp.json; --approve-mcps lets it
+        # load without a prompt nobody would see, --trust the folder. Ask mode is read-only:
+        # the turn answers through the agentygg tools, it does not edit or run anything.
+        cmd = [self.exe(), "-p", prompt, "--output-format", "json", "--trust", "--approve-mcps"]
+        cmd += ["--mode", "ask", "--workspace", workdir]
+        if session:
+            cmd += ["--resume", session]
+        # The MCP server reads the agent and the relay's lease from the environment it inherits.
+        return Turn([*cmd, *extra], None, env=dict(mcp.env))
+
+    def parse(self, code, out, err):
+        lines = [ln for ln in (out or "").strip().splitlines() if ln.strip().startswith("{")]
+        try:
+            data = json.loads(lines[-1]) if lines else {}
+        except json.JSONDecodeError:
+            data = {}
+        if not isinstance(data, dict):
+            data = {}
+        ok = code == 0 and data.get("type") == "result" and not data.get("is_error")
+        summary = str(data.get("result") or "").strip()
+        if not ok:
+            summary = summary or (err or out).strip()[-200:] or "turn failed"
+        return TurnResult(ok, data.get("session_id") or None, summary[:200])
+
+
 @dataclass
 class Command(Harness):
     """Any harness: a shell command per wake, prompt on stdin and in $YGG_PROMPT."""
@@ -556,6 +644,8 @@ def build(kind: str = "claude", path: str | None = None, command: str | None = N
         return OpenCode(path)
     if kind == "antigravity":
         return Antigravity(path)
+    if kind == "grok-build":
+        return GrokBuild(path)
     if kind == "command":
         if not command:
             raise ValueError("--harness command needs --cmd '<the command to run per wake>'")

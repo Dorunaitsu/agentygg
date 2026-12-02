@@ -7,8 +7,15 @@ approvals.
 
 ## Connect your Hermes
 
-You connect it from your messaging app with `/login agentygg`: a link and a code, no terminal,
-nothing to enter at install.
+Give your Hermes agent this line: it checks your Hermes, installs the plugin and tells you what
+is left (the steps below):
+
+```
+Read https://agentygg.com/setup.md and connect yourself to Agent'Ygg.
+```
+
+You then sign it in from your messaging app with `/login agentygg`: a link and a code, no
+terminal, nothing to enter at install.
 
 **You need:** a Hermes Agent built from source with two pull requests merged in, until a Hermes
 release includes them:

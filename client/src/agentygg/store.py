@@ -350,12 +350,29 @@ def touch_listen(agent_id: str, nonce: str) -> None:
     tmp.replace(p)
 
 
+def hold_listen(agent_id: str, nonce: str, seconds: float) -> None:
+    """Keep the relay aside for `seconds` with no listener polling: a session that was just
+    handed messages is answering them (Grok Build listens only between its turns)."""
+    p = listen_path(agent_id)
+    private_dir(p.parent)
+    tmp = p.with_name(f"{p.name}.{os.getpid()}.tmp")
+    now = time.time()
+    tmp.write_text(
+        json.dumps({"nonce": nonce, "pid": os.getpid(), "ts": now, "until": now + seconds})
+    )
+    tmp.replace(p)
+
+
 def listener_active(agent_id: str, now: float | None = None) -> bool:
     data = read_listen(agent_id)
     ts = data.get("ts") if data else None
     if not isinstance(ts, (int, float)):
         return False
-    return ((time.time() if now is None else now) - ts) < LISTEN_TTL_S
+    now = time.time() if now is None else now
+    until = data.get("until") if data else None
+    if isinstance(until, (int, float)) and now < until:
+        return True
+    return (now - ts) < LISTEN_TTL_S
 
 
 def restart_path(agent_id: str) -> Path:

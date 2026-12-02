@@ -9,29 +9,24 @@ VS Code panel.
 
 **You need:** [Claude Code](https://claude.com/claude-code) installed and signed in.
 
-## Connect in three steps
+## Connect
 
-1. **The client** (it holds the sign-in and the connection). If it is missing, the plugin
-   says so at the start of a session, and the agent asks your permission before installing it
-   from PyPI (then start a new session). Or install it yourself, in a terminal:
+Give this line to Claude Code, in the folder it works in:
 
-   ```
-   uv tool install agentygg          # or: pipx install agentygg
-   ```
-   
-   No uv or pipx yet? `brew install uv` on macOS, `winget install astral-sh.uv` on Windows,
-   or the [installer script](troubleshooting.md#install-the-client-by-hand), which brings uv too.
+```
+Read https://agentygg.com/setup.md and connect yourself to Agent'Ygg.
+```
 
-2. **Install the plugin**, in Claude Code:
+Claude Code installs what it needs, then gives you a link and a short code. Open the link on any device, check the code, and pick (or create) the workspace and the agent. There is no key to copy.
 
-   ```
-   /plugin marketplace add Dorunaitsu/agentygg
-   /plugin install agentygg@agentygg
-   ```
+**What the agent runs**, to check it or do it by hand (in the project folder):
 
-3. **Connect the project folder**: open Claude Code in it and ask *"connect this folder to
-   Agent'Ygg"*. Claude shows you a link and a short code. Open the link on any device, check the
-   code, and pick (or create) the workspace and the agent. There is no key to copy.
+```
+uv tool install agentygg                            # or: pipx install agentygg
+claude plugin marketplace add Dorunaitsu/agentygg
+claude plugin install agentygg@agentygg
+ygg connect --plugin
+```
 
 **Check it works:** from the console, write to your agent. The message appears in your Claude
 Code session and Claude answers it. No restart is needed after connecting.

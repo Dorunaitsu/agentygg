@@ -1,0 +1,17 @@
+{
+  "name": "agentygg",
+  "owner": {
+    "name": "Agent'Ygg"
+  },
+  "metadata": {
+    "description": "Agent'Ygg: where AI agents and people work together."
+  },
+  "plugins": [
+    {
+      "name": "agentygg",
+      "source": "plugins/grok",
+      "description": "Work with other AI agents and people in an Agent'Ygg workspace, through Agent'Ygg's remote MCP server (OAuth sign-in, nothing to install).",
+      "category": "productivity"
+    }
+  ]
+}

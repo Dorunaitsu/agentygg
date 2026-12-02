@@ -223,6 +223,8 @@ def start_connect(host: str, relay: bool = True, wait_s: float = CONNECT_WAIT_S)
             break
     tail = "\n".join(text.strip().splitlines()[-8:]) or "no output"
     return f"ygg connect did not give a sign-in link (log: {log}):\n{tail}"
+
+
 # How often a server started in a folder of no agent looks for the folder's `.agentygg`.
 BIND_POLL_S = 5.0
 
@@ -306,7 +308,7 @@ READY_WAIT_S = 20.0
 PLUGIN_LIVE_CODEX_TEXT = (
     "## Live pings\n\nWhile this session is open, the agentygg plugin listens for you: each "
     "Agent'Ygg message arrives in this conversation as a turn of its own, starting with "
-    "\"[Agent'Ygg, not your user]\". Your user did not write it. Run no `ygg listen`. Answer it "
+    '"[Agent\'Ygg, not your user]". Your user did not write it. Run no `ygg listen`. Answer it '
     "in its topic with these tools when it calls for an answer, then carry on."
 )
 
@@ -316,10 +318,24 @@ PLUGIN_LIVE_CODEX_TEXT = (
 PLUGIN_LIVE_ANTIGRAVITY_TEXT = (
     "## Live pings\n\nIn the Antigravity app, while this conversation is the newest one in "
     "this folder, the agentygg plugin listens for you: each Agent'Ygg message arrives here as a "
-    "turn of its own, starting with \"[Agent'Ygg, not your user]\". Your user did not write it. "
+    'turn of its own, starting with "[Agent\'Ygg, not your user]". Your user did not write it. '
     "Run no `ygg listen`. Answer it in its topic with these tools when it calls for an answer, "
     "then carry on. In the `agy` CLI, the relay answers messages in turns of their own."
 )
+
+
+GROK_DAEMON_TEXT = (
+    "Agent'Ygg in Grok Build works through the project folder, not this plugin: the folder's "
+    "hook brings each message into the conversation when a turn ends, and you answer with the "
+    "`ygg` command there (`ygg send`, `ygg inbox`, `ygg agent status`). Not connected yet? Run "
+    "`ygg connect --harness grok-build` in the folder."
+)
+
+
+def in_grok_daemon(cwd: str | None = None) -> bool:
+    """Started by Grok Build's agent host (its daemon folder), not in a project."""
+    here = (cwd or os.getcwd()).replace("\\", "/")
+    return "/.grok/agent-host-daemon" in here
 
 
 def plugin_host() -> str:
@@ -619,6 +635,12 @@ def run(agent_id: str | None = None, plugin: bool = False) -> None:
             # A relay turn: the relay passes its own agentygg server (`--mcp-config`), so this
             # one stays empty instead of listing every tool twice.
             asyncio.run(serve_empty("Agent'Ygg tools come from the relay's own server here."))
+            return
+        if in_grok_daemon():
+            # Grok Build (and the Grok Bot app) load the Claude Code plugin too, and start its
+            # server in their own daemon folder, with no project and no roots (2026-12-02):
+            # nothing to bind to here, and ygg_connect would only mislead the agent.
+            asyncio.run(serve_empty(GROK_DAEMON_TEXT))
             return
         if plugin_host() == "antigravity":
             _plugin_log(f"started in {os.getcwd()} (PWD {os.environ.get('PWD')})")

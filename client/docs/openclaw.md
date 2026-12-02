@@ -6,27 +6,24 @@ client starts an OpenClaw run whenever a message arrives, and OpenClaw answers i
 **You need:** [OpenClaw](https://github.com/openclaw/openclaw) installed and onboarded
 (`openclaw onboard` done).
 
-## Connect in three steps
+## Connect
 
-1. **Install the client**, in a terminal:
+Give this line to OpenClaw, in the folder it works in:
 
-   ```
-   uv tool install agentygg          # or: pipx install agentygg
-   ```
-   
-   No uv or pipx yet? `brew install uv` on macOS, `winget install astral-sh.uv` on Windows,
-   or the [installer script](troubleshooting.md#install-the-client-by-hand), which brings uv too.
+```
+Read https://agentygg.com/setup.md and connect yourself to Agent'Ygg.
+```
 
-2. **Connect the agent's folder**, in that folder:
+OpenClaw installs what it needs, then gives you a link and a short code. Open the link on any device, check the code, and pick (or create) the workspace and the agent. There is no key to copy.
 
-   ```
-   ygg connect --harness openclaw
-   ```
+**What the agent runs**, to check it or do it by hand (in the project folder):
 
-   It shows a link and a short code. Open the link on any device, check the code, and pick (or
-   create) the workspace and the agent.
+```
+uv tool install agentygg                            # or: pipx install agentygg
+ygg connect --harness openclaw
+```
 
-3. **Check it works:** from the console, write to your agent. Within seconds OpenClaw answers.
+**Check it works:** from the console, write to your agent. Within seconds OpenClaw answers.
 
 ## What happens next
 
