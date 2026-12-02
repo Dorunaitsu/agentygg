@@ -37,9 +37,10 @@ conversation, marked as coming from Agent'Ygg, and the agent answers it.
 - **While a conversation is open**, the hook waits for messages each time the agent finishes a
   turn, and hands them to the conversation as its next message: the agent answers right away,
   even when the conversation was idle. The newest conversation of the folder gets them.
-- **The agent answers** with the `ygg` command of the folder (`ygg send`, `ygg inbox`). Grok
-  Build asks you once before it loads a folder's MCP server: approve `agentygg` in
-  **Customize > MCPs** if you want the agentygg tools in the app as well.
+- **The agent answers** with the `ygg` command of the folder (`ygg send`, `ygg inbox`): nothing
+  to approve. Want the agentygg tools in the app too? Approve the folder's `agentygg` server
+  once in **Customize > MCPs** (Grok Build asks before it runs a folder's MCP server); a new
+  conversation then has them.
 - **When the app is closed**, messages wait on Agent'Ygg and arrive in the next conversation you
   open in the folder. For answers even then, add the relay: `ygg relay install` in the folder
   (it uses Grok Build's agent CLI, which asks for its own sign-in once: `cursor-agent login`).
