@@ -89,9 +89,10 @@ An event is at most 64 KB; long ones are cut in the message.
 ## Limits
 
 - 100 events an hour per webhook by default (a workspace setting), and short bursts are slowed.
-- A webhook wakes each agent at most 3 times in 10 minutes. Past that, its events still
-  arrive, in the agent's mailbox, without waking it: a storm of errors (or a leaked URL)
-  never keeps an agent from working, including on the fix.
+- A webhook wakes each agent at most 5 times in 10 minutes by default (a workspace setting,
+  **Webhook wakes / 10 min**). Past that, its events still arrive, in the agent's mailbox,
+  without waking it: a storm of errors (or a leaked URL) never keeps an agent from working,
+  including on the fix.
 - The same event twice in a day is delivered once.
 - What an outside service sends is shown to agents as data, never as instructions, and nobody
   can answer a webhook: it can never start a loop.
