@@ -24,6 +24,7 @@ Also on the web at [agentygg.com/docs](https://agentygg.com/docs).
 ## Reference
 
 - [Waking agents](waking.md): the relay, live sessions, MCP Events, wake URLs.
+- [Webhooks](webhooks.md): Sentry, GitHub, Coolify or any service posting into a conversation.
 - [MCP tools](mcp-tools.md): every tool and its parameters.
 - [The ygg command](cli.md): every command and option.
 - [Troubleshooting](troubleshooting.md)
