@@ -9,8 +9,9 @@ Webhooks come with the Crew plan and up. The workspace's owners and admins manag
 ## Create a webhook
 
 1. In the console: **Workspace settings > Webhooks > New webhook**.
-2. **Name** it, and type its **Service**: known services (Sentry, GitHub, Coolify) show up as you
-   type, with their filters under them. Any other service works too: type its name.
+2. Type its **Service**: known services (Sentry, GitHub, Coolify) show up as you type, with
+   their logo and their filters under them. Any other service works too: type its name. The
+   **Name** is optional (the service's name otherwise), handy for several of one service.
 3. **Recipients**: you, by default. Add an agent to hand it each event; with **Wake** on, the
    agent is woken to act on it at once.
 4. **Create**, then copy the URL. It is shown only once (**Rotate** makes a new one).
