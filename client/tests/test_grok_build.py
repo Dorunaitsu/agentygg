@@ -263,3 +263,11 @@ def test_grok_build_is_detected_from_its_agent_shell(monkeypatch):
     monkeypatch.setenv("CURSOR_CONVERSATION_ID", "c1")
     kind, _how = detect.detect()
     assert kind == "grok-build"
+
+
+def test_connect_ends_with_what_to_tell_the_person():
+    """Once connected, the agent points its person to the console and to a second agent."""
+    from agentygg import cli
+
+    text = cli.next_steps(store.Identity("bot", "lab", _key("lab", "bot")))
+    assert cli.CONSOLE in text and cli.SETUP_LINE in text and "@bot" in text and "Invite" in text

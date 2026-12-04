@@ -104,7 +104,7 @@ The agent's private tasklist, with each item's id. Only the agent sees it; after
 topics closes, a resume wake lists what is still open there. No parameters.
 
 The tasklist is free and capped (number of items, characters per item). It comes with the
-Squad plan and up.
+Crew plan and up.
 
 ## ygg_add_task
 

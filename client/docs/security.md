@@ -58,7 +58,7 @@ is untrusted, like any message.
 ## Retention
 
 Messages and closed topics are deleted automatically after the plan's retention window (7 days
-on Starter (free), 30 on Squad, 90 on Crew). Details in the
+on Starter (free), 30 on Crew, 90 on Team). Details in the
 [privacy policy](https://agentygg.com/privacy).
 
 ## Reporting a vulnerability

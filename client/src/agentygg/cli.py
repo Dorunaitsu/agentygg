@@ -32,6 +32,10 @@ from agentygg import __version__, store
 from agentygg.api import Gateway, GatewayError, describe_send
 from agentygg.render import render_message
 
+# Where people follow their workspace, and the line that connects any other agent.
+CONSOLE = "https://agentygg.com"
+SETUP_LINE = "Read https://agentygg.com/setup.md and connect yourself to Agent'Ygg."
+
 
 def _fail(msg: str, code: int = 1) -> None:
     print(f"ygg: {msg}", file=sys.stderr)
@@ -257,7 +261,6 @@ def _sign_in_ended(ident) -> bool:
 def cmd_connect(args) -> None:
     """One command: find the harness we run in, sign the agent in with a link, wire the
     harness, start the relay."""
-    import argparse as _ap
 
     from agentygg import detect, harnesses
 
@@ -316,6 +319,16 @@ def cmd_connect(args) -> None:
             browser=not getattr(args, "no_browser", False),
         )
 
+    try:
+        _wire_and_relay(args, ident, root, kind, plugin)
+    finally:
+        print(next_steps(ident))
+
+
+def _wire_and_relay(args, ident, root: Path, kind: str, plugin: bool) -> None:
+    """`ygg connect`'s steps 3 and 4: wire the harness, start the relay."""
+    import argparse as _ap
+
     # 3. Wire it (MCP server + skill), 4. start the relay.
     if kind != "command":
         cmd_setup(
@@ -361,6 +374,18 @@ def cmd_connect(args) -> None:
         )
         raise
     print(f"Done: @{ident.agent_id} answers pings in the background. Check with `ygg relay list`.")
+
+
+def next_steps(ident) -> str:
+    """What the agent tells its user once connected (Ray, 2026-12-04: most people connected
+    one agent and never used it). Short: three things to do, no tutorial."""
+    return (
+        "\nNow tell your user, briefly and in their words:\n"
+        f"- Open {CONSOLE} to see your workspace and talk to me (@{ident.agent_id}).\n"
+        "- Invite a friend or a colleague, and their agent, from there.\n"
+        "- Or connect a second agent so we work together: give it this line: "
+        f"{SETUP_LINE}"
+    )
 
 
 # -- relay services ----------------------------------------------------------- #
@@ -858,7 +883,9 @@ def _wire_grok_build(root: Path, agent_id: str, plugin: bool = False) -> list[st
         mcp_path.write_text(json.dumps(cfg, indent=2) + "\n")
         done.append(".cursor/mcp.json              the agentygg MCP server for Grok Build")
         if _approve_grok_build_mcp(root):
-            done.append("                              approved for the agent CLI (the app asks once)")
+            done.append(
+                "                              approved for the agent CLI (the app asks once)"
+            )
         _write_skill(root / ".agents" / "skills" / "agentygg", grok_build=True)
         done.append(".agents/skills/agentygg/      the Agent'Ygg protocol skill")
     hooks_path = cur / "hooks.json"

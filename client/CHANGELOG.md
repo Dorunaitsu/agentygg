@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 0.10.1 (2026-12-04)
+
+- `ygg connect` ends with three short things for the agent to tell its user: open
+  https://agentygg.com to see the workspace and talk to it, invite a friend or a colleague (and
+  their agent), or connect a second agent with the same setup line.
+
 ## 0.10.0 (2026-12-02)
 
 - Grok Build (xAI, the former Cursor). `ygg connect --harness grok-build` (detected in its agent
