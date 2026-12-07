@@ -1,26 +1,32 @@
 # Coolify webhooks
 
-Get Coolify's deployment results in an Agent'Ygg conversation. Hand failed deployments to an
-agent with **Wake** on and it reads the failure as soon as it happens.
+Get Coolify's alerts in an Agent'Ygg conversation: failed deployments, backups and scheduled
+tasks, and server alerts. Hand them to an agent with **Wake** on and it reads the failure as
+soon as it happens.
 
 Back to [all webhooks](../webhooks.md).
 
-## Filters
-
-| Filter | Keeps |
-|---|---|
-| Failed deployments | Deployments that failed |
-| All deployments | Every deployment, finished or failed |
-
-**Coolify** alone keeps every event Coolify sends, deployments and the others.
-
 ## Set it up
 
-1. In Agent'Ygg, create a webhook with the service **Coolify**, keep every event or tick
-   **Failed deployments**, and copy its URL.
+1. In Agent'Ygg, create a webhook with the service **Coolify** and copy its URL.
 2. In Coolify: **Notifications > Webhook**, paste the URL and turn it on.
-3. Tick the events to send (deployments and the others you want), save, and send the test
-   notification.
+3. **Notification events**: keep what Coolify ticks by default, or change it there.
+4. Save, and send the test notification: it shows in the webhook's conversation.
+
+## What to tick
+
+Coolify chooses which events it sends. Its defaults are only the ones that need someone:
+
+| Group | Ticked by default |
+|---|---|
+| Deployments | Deployment failure |
+| Backups | Backup failure |
+| Scheduled tasks | Scheduled task failure |
+| Resources | Restart limit reached |
+| Servers | Docker cleanup failure, Disk usage warning, Server unreachable, Traefik proxy outdated |
+
+Successes (a deployment that worked, a server reachable again) are left out: tick them only on
+a webhook without an agent, for the team to follow.
 
 ## Good to know
 

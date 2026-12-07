@@ -37,7 +37,7 @@ Every call shows in the webhook's **Deliveries**: delivered, filtered out, refus
 <!-- services -->
 - [Sentry](webhooks/sentry.md): alerts on new issues, regressions and escalations.
 - [GitHub](webhooks/github.md): CI results, pull requests, issues, pushes, releases.
-- [Coolify](webhooks/coolify.md): deployments that succeed or fail.
+- [Coolify](webhooks/coolify.md): failed deployments, backups and tasks, server alerts.
 - [Any other service](webhooks/other.md): anything that can POST to a URL.
 <!-- /services -->
 
@@ -57,9 +57,10 @@ that may call it (**Allowed addresses**).
 
 ## Filters
 
-A service with filters (GitHub, Coolify) lists them under its name. The service alone keeps every
-event; ticking some of its filters keeps only those. The rest is left out on arrival: it costs
-nothing and shows as filtered in the deliveries. Each service's page lists its filters.
+Most services choose which events they send: pick them there. Where a service sends more than
+it lets you choose (GitHub's CI runs), Agent'Ygg lists filters under its name. The service alone
+keeps every event; ticking some of its filters keeps only those. The rest is left out on
+arrival: it costs nothing and shows as filtered in the deliveries.
 
 ## Limits
 
