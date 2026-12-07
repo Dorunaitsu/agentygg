@@ -51,6 +51,13 @@ def test_the_menu_lays_out_each_agent_with_its_light_and_switches(monkeypatch):
     grok = [menu.items[i] for i in menu.children[menu.children[0][1]]]
     assert grok[2]["toggle-state"] == 0 and grok[2]["enabled"] is False  # no relay
 
+    # Messages off: the relay switch has no effect then, so it is greyed (it keeps its state).
+    menu.build([_row(messages_on=False)])
+    relay = [menu.items[i] for i in menu.children[menu.children[0][0]]][2]
+    assert relay["enabled"] is False and relay["toggle-state"] == 1
+    menu.build([_row()])
+    first = menu.children[0][0]
+
     flipped = []
     monkeypatch.setattr(tray, "toggle", lambda aid, sw: flipped.append((aid, sw)))
     assert menu.click(menu.children[first][1])

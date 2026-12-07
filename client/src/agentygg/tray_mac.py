@@ -213,7 +213,7 @@ class Panel(NSObject):
                 _label("Messages", size=12, secondary=True),
                 self._switch(row.agent_id, "messages", row.messages_on),
                 _label("Relay", size=12, secondary=True),
-                self._switch(row.agent_id, "relay", row.relay_on, enabled=bool(row.relay)),
+                self._switch(row.agent_id, "relay", row.relay_on, enabled=bool(row.relay) and row.messages_on),
             ],
             spacing=6,
         )

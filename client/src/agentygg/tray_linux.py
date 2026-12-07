@@ -102,7 +102,7 @@ class Menu:
             )
             self._add(
                 sub,
-                {**_toggle("Background relay", row.relay_on), "enabled": bool(row.relay)},
+                {**_toggle("Background relay", row.relay_on), "enabled": bool(row.relay) and row.messages_on},
                 lambda aid=row.agent_id: tray.toggle(aid, "relay"),
             )
             if row.folders or row.log:

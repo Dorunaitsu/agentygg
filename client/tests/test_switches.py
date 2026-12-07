@@ -115,3 +115,28 @@ def test_a_relay_whose_client_was_reinstalled_under_it_restarts(home):
     relay.gw.stream = stream
     with pytest.raises(RestartRequested):
         asyncio.run(asyncio.wait_for(relay._reader(), 2))
+
+
+def test_a_restart_asked_while_the_relay_waits_happens_now(home):
+    """Claudeo, 2026-12-07: a detached `ygg relay restart` landed after its turn, and the relay
+    only restarted at the end of the next turn."""
+    from agentygg.relay import RestartRequested
+
+    relay = _relay(home)
+
+    async def stream():
+        yield {"kind": "hello"}
+        await asyncio.sleep(3600)
+
+    relay.gw.stream = stream
+
+    async def go():
+        task = asyncio.create_task(relay._stream_once())
+        await asyncio.sleep(0.05)
+        assert not task.done()
+        store.request_restart("bot")
+        return await asyncio.wait_for(task, 1)
+
+    with pytest.raises(RestartRequested):
+        asyncio.run(go())
+    assert not store.restart_requested("bot")

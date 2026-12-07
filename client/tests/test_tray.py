@@ -120,3 +120,33 @@ def test_remove_stops_only_the_tray_process(home, monkeypatch):
 
 def test_the_linux_login_entry_quotes_the_ygg_path():
     assert tray._desktop_quote('/home/a b/$x"y') == '/home/a b/\\$x\\"y'
+
+
+def test_on_linux_the_icon_starts_in_its_own_systemd_unit(monkeypatch):
+    """Claudeo's KDE, 2026-12-07: started from a relay's turn, the icon was killed with the
+    relay's group when the relay restarted."""
+    runs, popens = [], []
+    monkeypatch.setattr(tray, "_ygg", lambda: "/usr/bin/ygg")
+    monkeypatch.setattr(tray.shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(
+        tray.subprocess,
+        "run",
+        lambda argv, **kw: (
+            runs.append(argv) or __import__("types").SimpleNamespace(returncode=0, stderr=b"")
+        ),
+    )
+    monkeypatch.setattr(tray.subprocess, "Popen", lambda argv, **kw: popens.append(argv))
+    tray._start_now({"WAYLAND_DISPLAY": "wayland-0", "XAUTHORITY": "/run/user/1000/xauth_x"})
+    assert runs == [
+        [
+            "systemd-run",
+            "--user",
+            "--collect",
+            "--unit=agentygg-tray",
+            "--setenv=WAYLAND_DISPLAY=wayland-0",
+            "--setenv=XAUTHORITY=/run/user/1000/xauth_x",
+            "/usr/bin/ygg",
+            "tray",
+        ]
+    ]
+    assert popens == []

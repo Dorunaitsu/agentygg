@@ -263,6 +263,16 @@ class Relay:
     def _listened(self) -> bool:
         return store.listener_active(self.identity.agent_id)
 
+    def _restart_asked(self) -> bool:
+        """A restart asked once the turn that asked it was already over (a detached
+        `ygg relay restart`): taken now, not at the end of the next turn (Claudeo, 2026-12-07:
+        it ran in the middle of the next test and took the tray icon down with it)."""
+        if not store.restart_requested(self.identity.agent_id):
+            return False
+        store.clear_restart(self.identity.agent_id)
+        log("restarting, as asked")
+        return True
+
     def _switched_off(self) -> bool:
         """Turned off on this machine (the tray icon, `ygg agent pause`): messages here, or the
         background relay alone."""
@@ -279,6 +289,8 @@ class Relay:
                 await asyncio.wait({consume}, timeout=self.listen_check_s)
                 if not consume.done() and (self._listened() or self._switched_off()):
                     return True
+                if not consume.done() and self.idle.is_set() and self._restart_asked():
+                    raise RestartRequested
                 if not consume.done() and not self.idle.is_set():
                     return None  # a local note started a turn: let the server keep the rest
             consume.result()  # raises what ended it (GatewayError, connection lost...)

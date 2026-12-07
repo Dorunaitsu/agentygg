@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 0.11.2 (2026-12-07)
+
+- On Linux the tray icon starts in a systemd unit of its own: started from an agent's relay
+  turn, it lived in the relay's group and stopped when the relay restarted.
+- A relay restart asked just after a turn (a detached `ygg relay restart`) happens at once,
+  instead of at the end of the next turn.
+- The tray greys the relay switch while messages are off on this computer (it has no effect
+  then).
+
 ## 0.11.1 (2026-12-07)
 
 - The tray icon on Linux is native: a StatusNotifierItem with its D-Bus menu, in pure Python,

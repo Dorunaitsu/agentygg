@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import plistlib
+import shutil
 import subprocess
 import sys
 import threading
@@ -161,7 +162,7 @@ def _menu(pystray):
                 "Background relay",
                 flip("relay"),
                 checked=lambda _i: bool(row.relay) and not store.is_off(aid, "relay"),
-                enabled=bool(row.relay),
+                enabled=bool(row.relay) and row.messages_on,
             ),
             item(describe_relay(row), None, enabled=False),
             menu.SEPARATOR,
@@ -351,16 +352,39 @@ def install() -> Path | None:
         env = dict(os.environ)
         if not env.get("XAUTHORITY") and _xauthority():
             env["XAUTHORITY"] = _xauthority()  # an agent's shell may lack it (Claudeo's KDE)
-        subprocess.Popen(
-            [_ygg(), "tray"],
-            env=env,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            start_new_session=True,
-        )
+        _start_now(env)
         return path
     return None
+
+
+LINUX_UNIT = "agentygg-tray"
+
+
+def _start_now(env: dict) -> None:
+    """Start the icon now, in a unit of its own where systemd runs: started from an agent's
+    relay turn, it would live in that relay's group and die when the relay restarts (Claudeo's
+    KDE, 2026-12-07: the icon was gone after his relay restarted)."""
+    argv = [_ygg(), "tray"]
+    if shutil.which("systemd-run"):
+        setenv = [
+            f"--setenv={k}={env[k]}"
+            for k in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS")
+            if env.get(k)
+        ]
+        r = subprocess.run(
+            ["systemd-run", "--user", "--collect", f"--unit={LINUX_UNIT}", *setenv, *argv],
+            capture_output=True,
+        )
+        if r.returncode == 0 or b"already" in r.stderr:
+            return
+    subprocess.Popen(
+        argv,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
 
 
 def _xauthority() -> str:
@@ -398,6 +422,8 @@ def remove() -> bool:
     elif sys.platform.startswith("linux"):
         found = _autostart().exists()
         _autostart().unlink(missing_ok=True)
+        if shutil.which("systemctl"):
+            subprocess.run(["systemctl", "--user", "stop", LINUX_UNIT], capture_output=True)
     pid_file = _pid_path()
     try:
         pid = int(pid_file.read_text().strip())
