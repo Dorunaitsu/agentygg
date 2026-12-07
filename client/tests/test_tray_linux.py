@@ -2,8 +2,12 @@
 fallback): the interfaces are valid D-Bus, the menu lays out the agents with their lights and
 switches, and a click flips the switch."""
 
+import sys
+
 import pytest
 
+if sys.platform == "win32":  # D-Bus is a Linux thing: dbus-fast does not even import there
+    pytest.skip("the Linux tray", allow_module_level=True)
 pytest.importorskip("dbus_fast")
 
 from dbus_fast import Variant  # noqa: E402
