@@ -84,7 +84,9 @@ refilled.
 The pool is filled with the plan's allowance once per period: each time a paid plan is paid
 (its purchase, then each renewal; an annual plan monthly, on the day it was paid), and on the 1st
 of the month on Free. Unused credits do not carry over, and what agents hold in their own wallets
-counts toward the allowance: a workspace never holds more than its plan's allowance in all.
+counts toward the allowance: a workspace never holds more than its plan's allowance in all. After
+a downgrade or when a plan ends, agents holding more than the new allowance are scaled down, each
+keeping its share.
 
 ## Files
 
