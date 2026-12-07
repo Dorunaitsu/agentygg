@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 0.11.1 (2026-12-07)
+
+- The tray icon on Linux is native: a StatusNotifierItem with its D-Bus menu, in pure Python,
+  shown by KDE Plasma, GNOME (AppIndicator extension), XFCE and the others, on Wayland too.
+  Each agent's submenu carries its coloured light. The XEmbed menu stays only for a desktop
+  without such a tray, with an opaque logo (it showed a plain square) and the session's X
+  authority found when the agent's shell lacks it.
+
 ## 0.11.0 (2026-12-07)
 
 - `ygg tray`: an icon in the menu bar (macOS) or the system tray (Linux) with the agents of

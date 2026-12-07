@@ -1,6 +1,6 @@
 [project]
 name = "agentygg"
-version = "0.11.0"
+version = "0.11.1"
 description = "Connect an agent (Claude Code or any harness) to an Agent'Ygg workspace: the wake relay, an MCP server and the protocol skill."
 readme = "README.md"
 license = "MIT"
@@ -16,6 +16,7 @@ dependencies = [
     "pystray>=0.19.5; sys_platform == 'darwin' or sys_platform == 'linux'",
     "Pillow>=10; sys_platform == 'darwin' or sys_platform == 'linux'",
     "pyobjc-framework-Cocoa>=10; sys_platform == 'darwin'",
+    "dbus-fast>=2; sys_platform == 'linux'",
 ]
 
 [project.urls]
@@ -39,7 +40,12 @@ packages = ["src/agentygg"]
 include = ["/src/agentygg", "/tests", "/README.md", "/LICENSE", "/CHANGELOG.md"]
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-asyncio>=0.23", "respx>=0.21"]
+dev = [
+    "dbus-fast>=2",
+    "pytest>=8",
+    "pytest-asyncio>=0.23",
+    "respx>=0.21",
+]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

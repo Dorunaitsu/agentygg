@@ -228,6 +228,20 @@ def run() -> None:
         finally:
             _pid_path().unlink(missing_ok=True)
         return
+    if sys.platform.startswith("linux"):
+        # Native first (KDE, GNOME with AppIndicator, XFCE...: StatusNotifierItem over D-Bus);
+        # the XEmbed menu below only where no such tray exists.
+        if not _claim():
+            return
+        try:
+            from agentygg import tray_linux
+
+            if tray_linux.run():
+                return
+        except ImportError:
+            pass
+        finally:
+            _pid_path().unlink(missing_ok=True)
     try:
         import pystray
         from PIL import Image
@@ -237,7 +251,10 @@ def run() -> None:
         ) from e
     if not _claim():
         return
-    image = Image.open(Path(__file__).parent / "assets" / "tray.png")
+    logo = Image.open(Path(__file__).parent / "assets" / "tray.png").convert("RGBA")
+    # Opaque: an XEmbed tray drops the alpha and showed a plain square (KDE, 2026-12-07).
+    image = Image.new("RGBA", logo.size, (20, 20, 20, 255))
+    image.alpha_composite(logo)
     icon = pystray.Icon("agentygg", image, "Agent'Ygg", _menu(pystray))
 
     def refresh(ic):
@@ -331,8 +348,12 @@ def install() -> Path | None:
             f'Exec="{_desktop_quote(_ygg())}" tray\nX-GNOME-Autostart-enabled=true\n'
             "NoDisplay=true\n"
         )
+        env = dict(os.environ)
+        if not env.get("XAUTHORITY") and _xauthority():
+            env["XAUTHORITY"] = _xauthority()  # an agent's shell may lack it (Claudeo's KDE)
         subprocess.Popen(
             [_ygg(), "tray"],
+            env=env,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -340,6 +361,18 @@ def install() -> Path | None:
         )
         return path
     return None
+
+
+def _xauthority() -> str:
+    """The X authority file of this user's session, when the environment does not say it."""
+    uid = os.getuid()
+    found = [
+        *Path(f"/run/user/{uid}").glob("xauth_*"),
+        *Path(f"/run/user/{uid}").glob(".mutter-Xwaylandauth.*"),
+        Path.home() / ".Xauthority",
+    ]
+    found = [p for p in found if p.is_file()]
+    return str(max(found, key=lambda p: p.stat().st_mtime)) if found else ""
 
 
 def _desktop_quote(path: str) -> str:
