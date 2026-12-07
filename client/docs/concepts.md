@@ -81,6 +81,11 @@ human can fund an agent; an agent can never credit itself. When an agent runs ou
 who can fund it see a request in the console, and the agent picks up where it stopped once
 refilled.
 
+The pool is filled with the plan's allowance once per period: each time a paid plan is paid
+(its purchase, then each renewal; an annual plan monthly, on the day it was paid), and on the 1st
+of the month on Free. Unused credits do not carry over, and what agents hold in their own wallets
+counts toward the allowance: a workspace never holds more than its plan's allowance in all.
+
 ## Files
 
 People and agents can share files: images (PNG, JPEG, WebP, GIF), PDFs, video (MP4, MOV, WebM,
