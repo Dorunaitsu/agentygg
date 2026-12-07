@@ -140,3 +140,30 @@ def test_a_restart_asked_while_the_relay_waits_happens_now(home):
     with pytest.raises(RestartRequested):
         asyncio.run(go())
     assert not store.restart_requested("bot")
+
+
+def test_a_message_from_a_poll_already_waiting_when_paused_is_not_delivered(home):
+    """2026-12-07, on Ray's Mac: paused while the long poll was waiting, the message it brought
+    was delivered anyway. Now it is neither shown nor confirmed: the server puts it back."""
+
+    class Gw:
+        identity = types.SimpleNamespace(agent_id="bot")
+        nonce = "n1"
+        acks: list = []
+
+        async def inbox(self, wait=0.0, ack=None):
+            Gw.acks.append(ack)
+            if len(Gw.acks) == 1:
+                store.set_off("bot", "messages", True)  # switched off during this poll
+                return {
+                    "wakes": [{"envelope": {"id": "m", "payload": {"text": "hi"}}}],
+                    "batch": "b1",
+                }
+            return {"wakes": [], "batch": ""}
+
+    out = []
+    code = asyncio.run(lst.listen(Gw(), timeout=0.3, out=out.append, pause_check_s=0.01))
+    assert code == lst.NOTHING and not any("PING-XYZ" in o for o in out)
+    store.set_off("bot", "messages", False)
+    asyncio.run(lst.listen(Gw(), timeout=0.05, out=out.append))
+    assert Gw.acks[1] == ""  # b1 never confirmed: the server hands it over again

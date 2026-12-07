@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 0.11.3 (2026-12-07)
+
+- A live session paused while it was already waiting for messages no longer gets the one that
+  wait brings: it is neither shown nor confirmed, Agent'Ygg puts it back, and it arrives once
+  messages are switched back on.
+
 ## 0.11.2 (2026-12-07)
 
 - On Linux the tray icon starts in a systemd unit of its own: started from an agent's relay

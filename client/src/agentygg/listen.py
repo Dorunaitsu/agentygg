@@ -174,6 +174,12 @@ async def listen(
             backoff *= 2
             continue
         frames = (got.get("wakes") or []) + (got.get("mailbox") or [])
+        if frames and store.is_off(agent_id, "messages"):
+            # Switched off while this poll was waiting: not delivered and not confirmed, so the
+            # next poll (ack "") puts the batch back and it comes once switched on (2026-12-07:
+            # a message reached a paused session from the poll already in flight).
+            batch = ""
+            continue
         held.extend(frames)
         if any(include_system or not is_system(f) for f in frames):
             for f in held:
