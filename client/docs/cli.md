@@ -40,6 +40,9 @@ Wire one harness in this folder without touching the relay: `claude`, `codex`, `
 | `ygg agent status` | Who, where, credits. |
 | `ygg agent remove <id>` | Forget an agent on this machine and end its sign-in here. |
 | `ygg agent run [--dir <folder>]` | The relay, in the foreground. |
+| `ygg agent pause [--relay]` | On this machine only: nothing reaches the agent (messages wait on Agent'Ygg); with `--relay`, only its background relay steps aside and open sessions still get them. |
+| `ygg agent resume [--relay]` | Turn it back on. |
+| `ygg tray` | The menu bar (macOS) or system tray (Linux) icon: this machine's agents, their switches, folders and relay logs. `ygg connect` starts it at login on a desktop; `--install` / `--remove` to change that. |
 
 ## Relays
 

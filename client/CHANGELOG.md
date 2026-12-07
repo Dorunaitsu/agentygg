@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 0.11.0 (2026-12-07)
+
+- `ygg tray`: an icon in the menu bar (macOS) or the system tray (Linux) with the agents of
+  this machine. Each one has a light (green: its relay answers; blue: live sessions only;
+  orange: paused on this computer; red: its relay stopped), two switches and buttons for its
+  folder and its relay's log. On macOS it opens a panel whose switches change at once.
+  `ygg connect` starts it at every login on a desktop; `ygg tray --remove` takes it away.
+  Windows is not covered yet.
+- Two switches per agent, on this machine only: **messages** (off: its relay and its live
+  sessions take nothing, the messages wait on Agent'Ygg) and **relay** (off: only the background
+  relay steps aside, an open session still gets them). From a terminal: `ygg agent pause` /
+  `ygg agent resume`, `--relay` for the relay alone. They are a convenience, not a lock: the
+  console's switch stops an agent everywhere.
+- A relay whose client was reinstalled under it restarts on the new one, instead of reporting
+  "connection lost" every minute.
+
 ## 0.10.2 (2026-12-06)
 
 - A live session's listening (`ygg listen`, and the plugins that use it) survives the computer

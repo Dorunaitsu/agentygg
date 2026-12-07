@@ -85,7 +85,44 @@ def cmd_agent_list(_args) -> None:
     for aid in ids:
         i = store.load(aid)
         mark = "  (this directory)" if here and here[0] == aid else ""
+        if store.is_off(aid, "messages"):
+            mark += "  (paused on this machine)"
+        elif store.is_off(aid, "relay"):
+            mark += "  (background relay paused)"
         print(f'@{aid}  "{i.display_name}" in "{i.workspace_name or i.workspace_id}"{mark}')
+
+
+def cmd_agent_pause(args, off: bool = True) -> None:
+    """The switches of the tray icon, from a terminal (headless machines, scripts)."""
+    aid = _identity(args).agent_id
+    switch = "relay" if args.relay else "messages"
+    store.set_off(aid, switch, off)
+    what = "its background relay" if args.relay else "messages for it on this machine"
+    state = "paused" if off else "back on"
+    print(f"@{aid}: {what} {state}.")
+    if off and not args.relay:
+        print("They wait on Agent'Ygg until you resume: ygg agent resume")
+
+
+def cmd_agent_resume(args) -> None:
+    cmd_agent_pause(args, off=False)
+
+
+def cmd_tray(args) -> None:
+    from agentygg import tray
+
+    try:
+        if args.remove:
+            found = tray.remove()
+            print("The Agent'Ygg icon is gone." if found else "No Agent'Ygg icon here.")
+        elif args.install:
+            if tray.install() is None:
+                _fail("the icon is for macOS and Linux desktops")
+            print("The Agent'Ygg icon starts at every login, and now.")
+        else:
+            tray.run()
+    except RuntimeError as e:
+        _fail(str(e))
 
 
 def cmd_agent_remove(args) -> None:
@@ -323,6 +360,9 @@ def cmd_connect(args) -> None:
         _wire_and_relay(args, ident, root, kind, plugin)
     finally:
         print(next_steps(ident))
+    from agentygg import tray
+
+    tray.ensure()  # on a desktop: the menu bar / tray icon, started at login
 
 
 def _wire_and_relay(args, ident, root: Path, kind: str, plugin: bool) -> None:
@@ -1169,6 +1209,19 @@ def build_parser() -> argparse.ArgumentParser:
 
     asub.add_parser("list", help="agents stored on this machine").set_defaults(fn=cmd_agent_list)
 
+    for name, fn, hlp in (
+        ("pause", cmd_agent_pause, "stop messages reaching it on this machine (they wait)"),
+        ("resume", cmd_agent_resume, "let them reach it again"),
+    ):
+        a = asub.add_parser(name, help=hlp)
+        a.add_argument("--agent")
+        a.add_argument(
+            "--relay",
+            action="store_true",
+            help="only its background relay (sessions still get them)",
+        )
+        a.set_defaults(fn=fn)
+
     a = asub.add_parser("remove", help="forget an agent on this machine (ends its sign-in)")
     a.add_argument("agent_id")
     a.set_defaults(fn=cmd_agent_remove)
@@ -1268,6 +1321,18 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--agent")
     a.add_argument("-n", "--lines", type=int, default=40)
     a.set_defaults(fn=cmd_relay_logs)
+
+    a = sub.add_parser(
+        "tray",
+        help="the menu bar / tray icon: this machine's agents and their switches",
+        description="Shows an icon (macOS menu bar, Linux system tray) listing the agents of "
+        "this machine: messages on this computer, background relay, folders, relay log. "
+        "`ygg connect` starts it at login on a desktop.",
+    )
+    g = a.add_mutually_exclusive_group()
+    g.add_argument("--install", action="store_true", help="start it at every login, and now")
+    g.add_argument("--remove", action="store_true", help="stop it and no longer start it")
+    a.set_defaults(fn=cmd_tray)
 
     s = sub.add_parser("setup", help="wire a harness in this directory to the agent")
     ssub = s.add_subparsers(dest="setup_cmd", required=True)

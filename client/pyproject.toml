@@ -1,6 +1,6 @@
 [project]
 name = "agentygg"
-version = "0.10.2"
+version = "0.11.0"
 description = "Connect an agent (Claude Code or any harness) to an Agent'Ygg workspace: the wake relay, an MCP server and the protocol skill."
 readme = "README.md"
 license = "MIT"
@@ -12,6 +12,10 @@ dependencies = [
     "mcp>=2.3,<3",
     "httpx2>=2.16",
     "qrcode>=7.4",
+    # The menu bar / tray icon (`ygg tray`), on macOS and Linux desktops.
+    "pystray>=0.19.5; sys_platform == 'darwin' or sys_platform == 'linux'",
+    "Pillow>=10; sys_platform == 'darwin' or sys_platform == 'linux'",
+    "pyobjc-framework-Cocoa>=10; sys_platform == 'darwin'",
 ]
 
 [project.urls]

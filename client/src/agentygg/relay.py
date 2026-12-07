@@ -263,15 +263,21 @@ class Relay:
     def _listened(self) -> bool:
         return store.listener_active(self.identity.agent_id)
 
+    def _switched_off(self) -> bool:
+        """Turned off on this machine (the tray icon, `ygg agent pause`): messages here, or the
+        background relay alone."""
+        aid = self.identity.agent_id
+        return store.is_off(aid, "messages") or store.is_off(aid, "relay")
+
     async def _stream_once(self) -> bool | None:
         """One connection of the stream. Returns True if it ended because a live session
-        started listening (the relay then steps aside), None if it took a wake (the stream is
+        started listening or the agent was switched off here (the relay then steps aside), None if it took a wake (the stream is
         closed until that turn is over), False if the server closed it."""
         consume = asyncio.create_task(self._consume())
         try:
             while not consume.done():
                 await asyncio.wait({consume}, timeout=self.listen_check_s)
-                if not consume.done() and self._listened():
+                if not consume.done() and (self._listened() or self._switched_off()):
                     return True
                 if not consume.done() and not self.idle.is_set():
                     return None  # a local note started a turn: let the server keep the rest
@@ -290,6 +296,12 @@ class Relay:
         self._backoff = 2.0
         self._refused = 0
         while True:
+            if self._switched_off():
+                log("paused: switched off on this machine (tray icon or ygg agent pause)")
+                while self._switched_off():
+                    await asyncio.sleep(self.listen_check_s)
+                log("resumed: switched back on")
+                continue
             if self._listened():
                 log("paused: a live session is listening for this agent (ygg listen)")
                 while self._listened():
@@ -327,6 +339,13 @@ class Relay:
                     self._backoff = min(self._backoff * 2, 60.0)
                     continue
                 log(f"gateway error ({e.detail}); retrying in {self._backoff:.0f}s")
+            except (FileNotFoundError, ImportError) as e:
+                # Not the network: the client was reinstalled under this running relay (its
+                # Python environment replaced), and every retry fails the same way (Antigravity's
+                # relay, a "connection lost" each minute for hours, 2026-12-07). Its service
+                # starts it again on the code now installed.
+                log(f"the client changed under this relay ({e.__class__.__name__}); restarting")
+                raise RestartRequested from e
             except (httpx.HTTPError, OSError, TimeoutError) as e:
                 # HTTPError: the sign-in's refresh met a deploy (502), which used to end the relay.
                 log(f"connection lost ({e.__class__.__name__}); retrying in {self._backoff:.0f}s")

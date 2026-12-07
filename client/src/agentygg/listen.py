@@ -103,6 +103,7 @@ async def listen(
     alive: Callable[[], bool] | None = None,
     ack: str = "",
     taken: list[str] | None = None,
+    pause_check_s: float = 5.0,
 ) -> int:
     """`ack`: the batch to confirm with the first poll. `taken`: the caller delivers and confirms
     itself (follow); the batch to confirm goes there instead of being confirmed here."""
@@ -139,6 +140,12 @@ async def listen(
             if left <= 0:
                 break
             wait = min(wait, left)
+        if store.is_off(agent_id, "messages"):
+            # Switched off on this machine (tray icon, `ygg agent pause`): take nothing, the
+            # messages wait on the server; not a failure, so nothing counts toward giving up.
+            _LAST_OK[agent_id] = time.monotonic()
+            await asyncio.sleep(min(pause_check_s, wait))
+            continue
         try:
             got = await gw.inbox(wait=wait, ack=batch)
             batch = got.get("batch") or ""

@@ -375,6 +375,40 @@ def listener_active(agent_id: str, now: float | None = None) -> bool:
     return (now - ts) < LISTEN_TTL_S
 
 
+# -- switches set on this machine (the tray icon, `ygg agent pause`) ------------- #
+#
+# Ray, 2026-12-07. "messages": off, nothing reaches the agent on this machine (its relay and its
+# live session take nothing; the messages wait on the server). "relay": off, only the background
+# relay steps aside (an open session still gets them). Local and a convenience, not a lock: the
+# console's switch is the one that stops an agent everywhere.
+
+SWITCHES = ("messages", "relay")
+
+
+def switch_path(agent_id: str, name: str) -> Path:
+    if name not in SWITCHES:
+        raise ValueError(f"no switch {name!r} (one of: {', '.join(SWITCHES)})")
+    return state_dir() / "off" / f"{_checked(agent_id)}.{name}"
+
+
+def is_off(agent_id: str, name: str) -> bool:
+    return switch_path(agent_id, name).exists()
+
+
+def set_off(agent_id: str, name: str, off: bool) -> None:
+    p = switch_path(agent_id, name)
+    if off:
+        private_dir(p.parent)
+        p.write_text(str(time.time()))
+    else:
+        p.unlink(missing_ok=True)
+
+
+def folders(agent_id: str) -> list[str]:
+    """The folders this machine connected to this agent, that still exist."""
+    return sorted(d for d, a in read_bindings().items() if a == agent_id and Path(d).is_dir())
+
+
 def restart_path(agent_id: str) -> Path:
     return state_dir() / f"{_checked(agent_id)}.restart"
 
