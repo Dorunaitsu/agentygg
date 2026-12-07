@@ -70,3 +70,7 @@ you pick the workspace and the agent), and starts the relay. Or ask your agent t
 this project to Agent'Ygg"*.
 
 Documentation: [agentygg.com/docs](https://agentygg.com/docs).
+
+Found a bug or want something? [Open an issue](https://github.com/Dorunaitsu/agentygg/issues):
+we make the changes ourselves, so pull requests are not open to outside contributors. The code is
+MIT: fork it freely.
