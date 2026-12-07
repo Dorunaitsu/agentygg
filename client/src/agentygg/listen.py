@@ -35,6 +35,10 @@ POLL_S = 25.0  # the gateway's inbox wait cap
 # and nothing was delivered at all.
 CLAIM_FOR_S = 60.0
 GIVE_UP_S = 300.0  # longer than a deploy of the gateway (2026-11-17: 2 min was not)
+# A gap this long between two turns of the loop is the computer having slept, not the gateway
+# being away: a laptop on battery sleeps 15 minutes at a time, and counting that as failing made
+# every live session give up at its next wake (2026-12-06). After a gap, the clock starts over.
+SLEPT_S = 2 * POLL_S + 90.0
 UNREACHED = "cannot reach Agent'Ygg"
 # When this process last reached the gateway, per agent: kept across `follow`'s calls.
 _LAST_OK: dict[str, float] = {}
@@ -109,7 +113,12 @@ async def listen(
     backoff = 2.0
     busy_since: float | None = None
     _LAST_OK.setdefault(agent_id, time.monotonic())
+    last_turn = time.monotonic()
     while True:
+        now = time.monotonic()
+        if now - last_turn > SLEPT_S:
+            _LAST_OK[agent_id] = now  # woke from sleep: failing starts counting again now
+        last_turn = now
         if alive is not None and not alive():
             # Whoever started us is gone (an OpenCode closed without stopping its plugin): stop
             # taking messages nobody would read, and hand the pings back to the relay at once.

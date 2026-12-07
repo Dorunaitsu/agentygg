@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 0.10.2 (2026-12-06)
+
+- A live session's listening (`ygg listen`, and the plugins that use it) survives the computer
+  sleeping. A laptop on battery sleeps 15 minutes at a time: the sleep was counted as the
+  gateway being away, so the session gave up at its next wake and only the relay answered.
+
 ## 0.10.1 (2026-12-04)
 
 - `ygg connect` ends with three short things for the agent to tell its user: open

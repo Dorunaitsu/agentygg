@@ -446,7 +446,12 @@ def test_a_live_session_gets_the_local_notes(home):
         lst.listen = fake_listen
         try:
             calls = iter([True, False])
-            await lst.follow(gw, out=seen.append, alive=lambda: next(calls, False), sleep=lambda s: asyncio.sleep(0))
+            await lst.follow(
+                gw,
+                out=seen.append,
+                alive=lambda: next(calls, False),
+                sleep=lambda s: asyncio.sleep(0),
+            )
         finally:
             lst.listen = orig
 
@@ -661,3 +666,36 @@ def test_a_server_that_gives_no_batch_is_not_asked(monkeypatch, tmp_path):
     gw = AckGw([reply])
     code, _ = _listen(gw, monkeypatch, tmp_path)
     assert code == lst.GOT_MESSAGE and gw.confirmed == []
+
+
+def test_a_listener_survives_the_computer_sleeping(home, monkeypatch):
+    """2026-12-06: a laptop on battery sleeps 15 minutes at a time; the listener counted the
+    sleep as the gateway failing and gave up at its next wake. A long gap between two turns of
+    its loop is sleep: the failure clock starts over and it keeps listening."""
+    import httpx as _httpx
+
+    clock = [1000.0]
+    monkeypatch.setattr(lst.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(lst, "_LAST_OK", {})  # its fake clock must not leak to other tests
+    ping = {"kind": "wake", "from": {"kind": "human"}, "envelope": {"from": "human.ray"}}
+    calls = []
+
+    class Sleepy:
+        identity = store.Identity("bot", "lab", "yga_x")
+        nonce = "n1"
+
+        async def inbox(self, wait=0.0, ack=None):
+            calls.append(clock[0])
+            if len(calls) == 1:
+                clock[0] += 900.0  # the computer slept through this call
+                raise _httpx.ReadError("connection lost while asleep")
+            return {"wakes": [ping], "mailbox": [], "batch": ""}
+
+    async def no_sleep(_):
+        return None
+
+    monkeypatch.setattr(lst.asyncio, "sleep", no_sleep)
+    lines = []
+    code = asyncio.run(lst.listen(Sleepy(), out=lines.append, retry_cap=0))
+    assert code == lst.GOT_MESSAGE, lines
+    assert len(calls) == 2
