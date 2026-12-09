@@ -560,3 +560,24 @@ def resolve(agent_id: str | None = None, start: Path | None = None) -> Identity:
                 f"agent use {ids[0]}`, without the @), or pass --agent <id>"
             )
     return load(agent_id)
+
+
+# -- the workspace's Context, as last shown to the agent --------------------- #
+# Its version, so a session gets the index again only when it changed (Ray, 2026-12-09).
+
+
+def _context_seen_path(agent_id: str) -> Path:
+    return state_dir() / "context" / f"{_checked(agent_id)}.seen"
+
+
+def context_seen(agent_id: str) -> int | None:
+    try:
+        return int(_context_seen_path(agent_id).read_text().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def set_context_seen(agent_id: str, version: int) -> None:
+    p = _context_seen_path(agent_id)
+    private_dir(p.parent)
+    p.write_text(str(int(version)))

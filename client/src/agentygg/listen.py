@@ -25,6 +25,7 @@ import httpx
 
 from agentygg import store
 from agentygg.api import Gateway, GatewayError, _relay_nonce
+from agentygg.context_index import fresh_index
 from agentygg.render import render_message
 
 POLL_S = 25.0  # the gateway's inbox wait cap
@@ -49,9 +50,16 @@ NOTHING = 1  # --timeout reached with nothing
 STOPPED = 2  # the gateway refused us (revoked, busy elsewhere...)
 
 
+# System notices that need the agent now: a Context card offering it a request, which goes to
+# the next holder after a few minutes (ygg.card_jobs). Every other notice waits for a message.
+_URGENT_SYSTEM = {"card_offer"}
+
+
 def is_system(frame: dict) -> bool:
     who = frame.get("from") or {}
     env = frame.get("envelope") or {}
+    if ((env.get("meta") or {}).get("system_reason")) in _URGENT_SYSTEM:
+        return False
     return who.get("kind") == "system" or env.get("from") == "system.ygg"
 
 
@@ -182,6 +190,9 @@ async def listen(
             continue
         held.extend(frames)
         if any(include_system or not is_system(f) for f in frames):
+            index = await fresh_index(gw, agent_id)  # the Context, once it changed
+            if index:
+                out(index)
             for f in held:
                 out(render_message(f))
             # Delivered first, confirmed after: a delivery that fails is handed over again.

@@ -26,6 +26,7 @@ import httpx
 from agentygg import harnesses, store
 from agentygg.api import Gateway, GatewayError
 from agentygg.harnesses import TurnResult
+from agentygg.context_index import fresh_index
 from agentygg.render import poke_prompt, wake_prompt
 
 __all__ = ["Relay", "TurnResult", "log"]
@@ -233,7 +234,11 @@ class Relay:
         who = (wake.get("from") or {}).get("label") or env.get("from")
         text = ((env.get("payload") or {}).get("text") or "").replace("\n", " ")
         log(f'wake: {who} ({env.get("type")}) "{text[:80]}"')
-        prompt = wake_prompt(self.me, wake, self.context)
+        # The Context index: in a new session, and in any session once it changed.
+        index = await fresh_index(
+            self.gw, self.identity.agent_id, force=self._load_session() is None
+        )
+        prompt = wake_prompt(self.me, wake, self.context, index)
         self.context = []
         result = await self._turn(prompt)
         self.turns += 1

@@ -220,6 +220,18 @@ class Gateway:
     async def tasks(self) -> dict:
         return await self._call("GET", "/v1/agent/tasks")
 
+    async def context(self, query: str | None = None, card_id: str | None = None) -> dict:
+        """The workspace's Context: the index, the cards matching `query`, or one card; with
+        its version (it changes with every published change)."""
+        params = {k: v for k, v in (("q", query), ("id", card_id)) if v}
+        return await self._call("GET", "/v1/agent/context", params=params)
+
+    async def card_job(self, job_id: str, take: bool, reason: str = "") -> dict:
+        """Take or pass a request a Context card offers this agent."""
+        return await self._call(
+            "POST", f"/v1/agent/card-jobs/{job_id}", json={"take": take, "reason": reason}
+        )
+
     async def release(self) -> None:
         # Best effort on the way out: the lease expires by itself anyway.
         with contextlib.suppress(GatewayError, httpx.HTTPError):

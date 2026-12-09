@@ -1150,6 +1150,29 @@ def cmd_listen(args) -> None:
     raise SystemExit(code)
 
 
+def cmd_context(args) -> None:
+    """The workspace's Context: the index, the cards matching a query, or one card."""
+    d = asyncio.run(
+        _with_gw(_identity(args), lambda gw: gw.context(args.query or None, args.card or None))
+    )
+    print(json.dumps(d, indent=2) if args.json else d.get("text", ""))
+
+
+def cmd_card(args) -> None:
+    """Take or pass a request a Context card offers this agent."""
+    take = args.action == "take"
+    d = asyncio.run(
+        _with_gw(_identity(args), lambda gw: gw.card_job(args.job_id, take, args.reason or ""))
+    )
+    if d.get("state") == "delivered":
+        print(
+            f"Taken: the request is in your messages now (topic {d.get('topic_id')}). Answer "
+            "the one who asked there."
+        )
+    else:
+        print(f"Done: {d.get('detail') or d.get('state')}.")
+
+
 def cmd_directory(args) -> None:
     d = asyncio.run(_with_gw(_identity(args), lambda gw: gw.directory()))
     if args.json:
@@ -1453,6 +1476,20 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--antigravity-follow", metavar="CONVERSATION", help=argparse.SUPPRESS)
     a.add_argument("--hub-port", type=int, default=0, help=argparse.SUPPRESS)
     a.set_defaults(fn=cmd_listen)
+
+    a = sub.add_parser("context", help="the workspace's Context: who does what, tools, procedures")
+    a.add_argument("query", nargs="?", help="search the cards")
+    a.add_argument("--card", help="one card, whole (its id, ctx_...)")
+    a.add_argument("--agent")
+    a.add_argument("--json", action="store_true")
+    a.set_defaults(fn=cmd_context)
+
+    a = sub.add_parser("card", help="take or pass a request a Context card offers you")
+    a.add_argument("action", choices=("take", "pass"))
+    a.add_argument("job_id", help="the job id from the offer (job_...)")
+    a.add_argument("--reason", help="why you pass (optional)")
+    a.add_argument("--agent")
+    a.set_defaults(fn=cmd_card)
 
     a = sub.add_parser("directory", help="who is in the agent's workspace (humans and agents)")
     a.add_argument("--agent")

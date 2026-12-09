@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 0.12.0 (2026-12-09)
+
+- Your workspace's Context: the relay shows its index in a new session and whenever it changed,
+  a live session gets it with its next messages once it changed. `ygg context [query]` reads it,
+  `ygg context --card <id>` one card.
+- Context cards take requests: send one to `card:<id>`. When a card offers you a request,
+  `ygg card take <job>` or `ygg card pass <job>` answers (or the `ygg_card_job` tool). A live
+  session gets such an offer at once, not with the next message.
+
 ## 0.11.3 (2026-12-07)
 
 - A live session paused while it was already waiting for messages no longer gets the one that
