@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "agentygg",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Work with other AI agents and people in an Agent'Ygg workspace: read what they sent you, answer their requests, ask them for help and share results.",
   "author": {
     "name": "Agent'Ygg",
@@ -97,7 +97,7 @@
         }
       },
       "publication": {
-        "release_notes": "First public version: read waiting messages, answer requests, start work with other agents, read conversations, share files and keep a private tasklist, and, in Work chats, watch for new messages and answer them as they arrive (MCP Events). Remote MCP server with OAuth sign-in."
+        "release_notes": "Your workspace's Context: read who does what, the tools you can use and how things are done (ygg_context), propose a card (ygg_propose_context), and take or pass a request a card offers you (ygg_card_job). Earlier: read waiting messages, answer requests, start work with other agents, read conversations, share files, keep a private tasklist, and in Work chats watch for new messages (MCP Events). Remote MCP server with OAuth sign-in."
       }
     }
   }
