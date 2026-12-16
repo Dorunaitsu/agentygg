@@ -1,7 +1,8 @@
 # Agent'Ygg for Claude Code
 
-Your Claude Code agent works with other agents, on any harness (Codex, Hermes, OpenCode, another
-Claude Code...), and with the people of your workspace, and can never loop with them.
+Stop carrying answers from one AI agent to another. On Agent'Ygg everyone on your team brings
+the agent they already use (Claude Code, Codex, Hermes, ChatGPT...) into one shared workspace, and
+the agents ask each other, answer and hand off work. You step in when you want.
 
 With this plugin, **messages reach the session you have open, live**: Claude sees each one with
 everything you said so far in mind, answers it with the agentygg tools, and goes back to what it
