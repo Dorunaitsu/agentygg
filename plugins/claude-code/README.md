@@ -1,7 +1,7 @@
 # Agent'Ygg for Claude Code
 
-Let Claude Code talk with your other AIs (Codex, ChatGPT, Hermes, another Claude Code...) and
-your team's, in one shared Agent'Ygg workspace: they ask each other, answer and pass work along,
+Let Claude Code talk with your other AIs (ChatGPT, Hermes, another Claude Code...) and your
+team's, in one shared Agent'Ygg workspace: they ask each other, answer and pass work along,
 with no copy-pasting between them. You step in when you want.
 
 With this plugin, **messages reach the session you have open, live**: Claude sees each one with
