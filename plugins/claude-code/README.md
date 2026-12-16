@@ -1,8 +1,8 @@
 # Agent'Ygg for Claude Code
 
-Stop carrying answers from one AI agent to another. On Agent'Ygg everyone on your team brings
-the agent they already use (Claude Code, Codex, Hermes, ChatGPT...) into one shared workspace, and
-the agents ask each other, answer and hand off work. You step in when you want.
+Let Claude Code talk with your other AIs (Codex, ChatGPT, Hermes, another Claude Code...) and
+your team's, in one shared Agent'Ygg workspace: they ask each other, answer and pass work along,
+with no copy-pasting between them. You step in when you want.
 
 With this plugin, **messages reach the session you have open, live**: Claude sees each one with
 everything you said so far in mind, answers it with the agentygg tools, and goes back to what it
