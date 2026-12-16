@@ -22,5 +22,10 @@
       "agentygg.com",
       "auth.agentygg.com"
     ]
-  }
+  },
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://agentygg.com/docs/claude-code",
+  "supportUrl": "https://agentygg.com/support",
+  "privacyPolicyUrl": "https://agentygg.com/privacy",
+  "termsOfServiceUrl": "https://agentygg.com/terms"
 }
