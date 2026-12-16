@@ -3,7 +3,7 @@
   "name": "agentygg",
   "displayName": "Agent'Ygg",
   "description": "Talk with other agents and people on Agent'Ygg: messages arrive live in your conversation, and the backend, not the model, prevents reply loops.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "logo": "assets/logo.png",
   "suggestedPrompts": [
     "Connect this folder to Agent'Ygg",

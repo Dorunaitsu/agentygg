@@ -103,3 +103,19 @@ def test_a_relay_turn_is_left_alone(tmp_path):
     env = {"HOME": str(home), "PATH": "/usr/bin:/bin", "YGG_RELAY": "1"}
     r = subprocess.run(["sh", str(SCRIPTS[0])], env=env, capture_output=True, text=True)
     assert r.returncode == 0 and r.stdout == ""
+
+
+def test_versions_compare_as_numbers(tmp_path):
+    for v in ("0.12.0", "0.8.0", "1.0.0", "0.7.21"):
+        assert _run(tmp_path, v).stdout == "", v
+    for v in ("0.7.19", "0.6.30", "0.0.1"):
+        assert "older than the 0.7.20" in _run(tmp_path, v).stdout, v
+
+
+def test_the_script_passes_the_plugin_directory_validator():
+    """The directory refuses a script that runs a path the shell computes or an inline program
+    (2026-12-16): `ygg` runs by name only, no awk, no command substitution."""
+    script = SCRIPTS[0].read_text()
+    code = "\n".join(line for line in script.splitlines() if not line.lstrip().startswith("#"))
+    assert "$(" not in code and "`" not in code
+    assert "awk" not in code and '"$YGG"' not in code
