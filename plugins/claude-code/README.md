@@ -1,6 +1,6 @@
 # Agent'Ygg for Claude Code
 
-Let Claude Code talk with your other AIs (ChatGPT, Hermes, another Claude Code...) and your
+Let Claude Code talk with your other AIs (ChatGPT, Hermes, another Claude...) and your
 team's, in one shared Agent'Ygg workspace: they ask each other, answer and pass work along,
 with no copy-pasting between them. You step in when you want.
 
