@@ -62,8 +62,9 @@ def _fake_listen(monkeypatch, behave):
     """Stand in for listen(): `behave(out, alive, taken)` returns its exit code."""
     calls = {"confirmed": []}
 
-    async def listen(gw, *, timeout, out, alive, taken, **_):
+    async def listen(gw, *, timeout, out, alive, taken, give_up=True, **_):
         calls["timeout"] = timeout
+        calls["give_up"] = give_up
         return behave(out, alive, taken)
 
     async def confirm(gw, batch):
@@ -118,6 +119,41 @@ def test_nothing_in_time_means_no_follow_up_and_the_relay_answers_again(proj, ca
     assert _run(_stop(proj), capsys) == {}
     assert calls["confirmed"] == [] and not store.listener_active("bot")
     assert not gb._mark("bot").exists()
+
+
+def test_without_a_relay_the_hook_never_gives_up_on_an_unreachable_gateway(
+    proj, capsys, monkeypatch
+):
+    """2026-12-19: Tyr's hook stopped at a maintenance wake of a sleeping Mac, and nothing
+    listened until the person wrote again. With no relay behind it, it keeps trying; with one,
+    it hands over as before. Either way its log says why it stopped."""
+
+    def behave(out, alive, taken):
+        out("ygg listen stopped: cannot reach Agent'Ygg (the relay answers meanwhile)")
+        return STOPPED
+
+    calls = _fake_listen(monkeypatch, behave)
+    assert _run(_stop(proj), capsys) == {}
+    assert calls["give_up"] is False
+    log = (store.logs_dir() / "bot.grok-build.log").read_text()
+    assert "stopped waiting for conversation c1: cannot reach Agent'Ygg" in log
+
+    relays = store.home() / "relays"
+    relays.mkdir(parents=True, exist_ok=True)
+    (relays / "bot.json").write_text("{}")
+    _run(_stop(proj), capsys)
+    assert calls["give_up"] is True
+
+
+def test_the_log_says_when_a_hook_waited_its_full_time(proj, capsys, monkeypatch):
+    def behave(out, alive, taken):
+        out("Nothing new.")
+        return NOTHING
+
+    _fake_listen(monkeypatch, behave)
+    _run(_stop(proj), capsys)
+    log = (store.logs_dir() / "bot.grok-build.log").read_text()
+    assert log.rstrip().endswith("stopped waiting for conversation c1: waited its full time")
 
 
 def test_a_newer_hook_takes_over_and_the_older_one_delivers_nothing(proj, capsys, monkeypatch):

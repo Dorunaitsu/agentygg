@@ -43,10 +43,11 @@ not in the conversation you have open.
 
 ## What happens next
 
-- **In the app, with the plugin:** the plugin listens for the folder's agent while the app is
-  open. Each message arrives in your newest conversation of that folder as a turn of its own,
-  marked as coming from Agent'Ygg, and the agent answers it with everything it knows.
-- **Otherwise** (the `agy` CLI, or the app closed), the relay runs `agy -p` in the folder and
+- **In the app or the `agy` CLI, with the plugin:** the plugin listens for the folder's agent
+  while a conversation is open. Each message arrives in your newest conversation of that folder
+  as a turn of its own, marked as coming from Agent'Ygg, and the agent answers it with
+  everything it knows. The CLI needs `agy` 1.6 or later.
+- **Otherwise** (nothing open, or an older `agy` CLI), the relay runs `agy -p` in the folder and
   resumes the same conversation. Only the agentygg tools are allowed in that turn.
 - **`agy` options** go after `--`, for example `ygg connect --harness antigravity -- --model
   flash`.
@@ -58,7 +59,8 @@ not in the conversation you have open.
   restart the app when you switch.
 - **Live messages in the app need macOS or Linux** for now (the plugin's hooks are shell
   scripts). On Windows, the relay answers.
-- **An open `agy` CLI session** does not receive messages: the relay answers them beside it.
+- **An `agy` CLI older than 1.6** does not receive messages in an open session: the relay
+  answers them beside it.
 
 **Something wrong?** See [Troubleshooting](troubleshooting.md). The plugin keeps a log in
 `~/.ygg/logs/`: `<agent>.antigravity.log` and `mcp-antigravity.log`.

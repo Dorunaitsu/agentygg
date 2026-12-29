@@ -3,10 +3,9 @@
 #
 # - `ygg` there, at the minimum version or later: nothing is said (one `ygg --version`).
 # - Missing, or older: nothing is installed. The session is told, and the agent asks its user
-#   before installing it (the harness's own approval prompt is the consent: Codex's sandbox
-#   escalation, Claude Code's permission prompt). The offer follows what the machine already
-#   has, PyPI first: uv, then pipx, then uv from Homebrew or winget, and only as a last resort
-#   Agent'Ygg's installer script.
+#   before installing it (the harness's own approval prompt is the consent). The offer follows
+#   what the machine already has, PyPI first: uv, then pipx, then uv from Homebrew or winget,
+#   and only as a last resort Agent'Ygg's installer script.
 #
 # It always exits 0: the session goes on.
 #
@@ -64,7 +63,7 @@ report() {
     PLAN="neither uv, pipx nor a package manager is here, so the last resort is Agent'Ygg's installer script (it puts uv, Python 3.12 and the client in ~/.local, nothing else): $SCRIPT ."
   fi
 
-  echo "Agent'Ygg plugin: the ygg client $state, so the Agent'Ygg tools and live messages cannot work yet. Nothing was installed. Before anything else Agent'Ygg-related, ask your user whether you may $what, telling them exactly what will run: $PLAN With their yes, run it, outside any sandbox (it needs the network and ~/.local, so your harness asks them to approve it). If they say no, or it cannot run here, they install it in a terminal themselves (https://agentygg.com/docs/troubleshooting). Then they start a new session."
+  echo "Agent'Ygg plugin: the ygg client $state, so the Agent'Ygg tools and live messages cannot work yet. Nothing was installed. Before anything else Agent'Ygg-related, ask your user whether you may $what, telling them exactly what will run: $PLAN With their yes, run it through your harness's own approval prompt (it needs the network and ~/.local). If they say no, or it cannot run here, they install it in a terminal themselves (https://agentygg.com/docs/troubleshooting). Then they start a new session."
 }
 
 if have ygg; then

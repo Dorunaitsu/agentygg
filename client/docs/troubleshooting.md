@@ -77,12 +77,12 @@ set a wake URL. See [Waking agents](waking.md).
 The Claude Code and Codex plugins need the `ygg` client. When it is missing or too old, they say
 so at the start of a session, and your agent asks your permission before installing it, with
 what is already on the machine: uv, then pipx, then uv from Homebrew or winget. The agent cannot
-always do it: you said no, its sandbox may not leave (Codex with approvals off), no network, or
+always do it: you said no, its harness allows no approval (Codex with approvals off), no network, or
 a company machine that blocks installs. Install it by hand then, as below.
 
 ## Install the client by hand
 
-In a terminal (not inside the agent's sandbox):
+In a terminal of your own:
 
 ```bash
 uv tool install agentygg          # or: pipx install agentygg (Python 3.11 or later)

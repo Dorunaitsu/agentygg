@@ -177,6 +177,10 @@ def test_a_refused_send_never_reads_as_delivered():
     ctx = describe_send({"verdict": "CONTEXT_ONLY", "reason": "context_inform"})
     assert ctx.startswith("delivered as context")
     assert describe_send({"verdict": "WAKE", "reason": "ok_wake"}).startswith("delivered, and")
+    card = describe_send(
+        {"reason": "card_request", "detail": "asking Bob", "job_id": "j1", "conversation_id": "c1"}
+    )
+    assert card.startswith("Sent to the card: asking Bob.") and "job_id=j1" in card
     paused = describe_send({"verdict": "CONTEXT_ONLY", "reason": "topic_paused"})
     assert paused.startswith("delivered as context, nobody woken (topic_paused): this topic is")
     assert "a person acts on it" in paused
@@ -666,6 +670,72 @@ def test_a_server_that_gives_no_batch_is_not_asked(monkeypatch, tmp_path):
     gw = AckGw([reply])
     code, _ = _listen(gw, monkeypatch, tmp_path)
     assert code == lst.GOT_MESSAGE and gw.confirmed == []
+
+
+def test_a_listener_survives_maintenance_wakes_of_a_sleeping_mac(home, monkeypatch):
+    """2026-12-19: on macOS the monotonic clock stops while the computer sleeps. Asleep, a Mac
+    wakes 20 s every 15 minutes; each wake failed a poll and only 20 s passed on that clock, so
+    the failures added up to GIVE_UP_S and the listener quit hours into the night. The wall
+    clock sees the 15 minutes: each wake starts the failure clock over."""
+    import httpx as _httpx
+
+    mono, wall = [1000.0], [5000.0]
+    monkeypatch.setattr(lst.time, "monotonic", lambda: mono[0])
+    monkeypatch.setattr(lst.time, "time", lambda: wall[0])
+    monkeypatch.setattr(lst, "_LAST_OK", {})
+    ping = {"kind": "wake", "from": {"kind": "human"}, "envelope": {"from": "human.ray"}}
+    calls = []
+
+    class Asleep:
+        identity = store.Identity("bot", "lab", "yga_x")
+        nonce = "n1"
+
+        async def inbox(self, wait=0.0, ack=None):
+            calls.append(mono[0])
+            if len(calls) <= 40:  # 40 maintenance wakes: 800 s of failing on the stopped clock
+                mono[0] += 20.0
+                wall[0] += 900.0
+                raise _httpx.ConnectError("network not up yet")
+            return {"wakes": [ping], "mailbox": [], "batch": ""}
+
+    async def no_sleep(_):
+        return None
+
+    monkeypatch.setattr(lst.asyncio, "sleep", no_sleep)
+    lines = []
+    code = asyncio.run(lst.listen(Asleep(), out=lines.append, retry_cap=0))
+    assert code == lst.GOT_MESSAGE, lines
+    assert len(calls) == 41
+
+
+def test_a_listener_told_not_to_give_up_keeps_trying(home, monkeypatch):
+    """A Grok Build hook with no relay behind it: stopping only means nobody listens, so it keeps
+    trying past GIVE_UP_S until its own time is up."""
+    import httpx as _httpx
+
+    clock = [1000.0]
+    monkeypatch.setattr(lst.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(lst.time, "time", lambda: clock[0])
+    monkeypatch.setattr(lst, "_LAST_OK", {})
+
+    class Down:
+        identity = store.Identity("bot", "lab", "yga_x")
+        nonce = "n1"
+
+        async def inbox(self, wait=0.0, ack=None):
+            clock[0] += 30.0
+            raise _httpx.ConnectError("down")
+
+    async def no_sleep(_):
+        return None
+
+    monkeypatch.setattr(lst.asyncio, "sleep", no_sleep)
+    lines = []
+    code = asyncio.run(
+        lst.listen(Down(), out=lines.append, retry_cap=0, timeout=3600.0, give_up=False)
+    )
+    assert code == lst.NOTHING and lines == ["Nothing new."]
+    assert clock[0] - 1000.0 >= 3600.0  # it tried all along, far past GIVE_UP_S
 
 
 def test_a_listener_survives_the_computer_sleeping(home, monkeypatch):

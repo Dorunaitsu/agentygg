@@ -246,13 +246,26 @@ def all_ids() -> list[str]:
 
 
 def remove(agent_id: str) -> bool:
+    """Forget an agent here: its identity, its state files (switches, listen marks) and the
+    folders bound to it (Ray, 2026-12-21: a removed agent left them behind). True when it had an
+    identity."""
     if not valid_id(agent_id):
         return False
     path = agents_dir() / f"{agent_id}.json"
-    if path.exists():
-        path.unlink()
-        return True
-    return False
+    existed = path.exists()
+    path.unlink(missing_ok=True)
+    # Its own files only, `<id>.<what>`: an id may hold a dot (`mars` and `mars.test`), and two
+    # files are shared by every agent. Its switches too, or connected again it would stay silent.
+    shared = {bindings_path().name, "tray.pid"}
+    for d in (state_dir(), state_dir() / "off", state_dir() / "context"):
+        for p in d.glob(f"{agent_id}.*") if d.is_dir() else ():
+            if p.stem == agent_id and not (d == state_dir() and p.name in shared):
+                p.unlink(missing_ok=True)
+    data = read_bindings()
+    kept = {d: a for d, a in data.items() if a != agent_id}
+    if kept != data:
+        _write_bindings(kept)
+    return existed
 
 
 def logs_dir() -> Path:
@@ -510,6 +523,10 @@ def read_bindings() -> dict[str, str]:
 def record_binding(directory: Path, agent_id: str) -> None:
     data = read_bindings()
     data[str(directory.resolve())] = agent_id
+    _write_bindings(data)
+
+
+def _write_bindings(data: dict[str, str]) -> None:
     p = bindings_path()
     private_dir(p.parent)
     tmp = p.with_name(f"bindings.{os.getpid()}.tmp")  # one per process: two writers never race

@@ -102,6 +102,17 @@ def toggle(agent_id: str, switch: str) -> bool:
     return not now_off
 
 
+def forget(agent_id: str) -> bool:
+    """The trash button: take the agent off this computer (relay, sign-in, identity), as
+    `ygg agent remove` does. It stays in its workspace."""
+    from agentygg import login
+
+    return login.forget(agent_id)
+
+
+FORGET_WHAT = "Its relay stops and its sign-in on this computer ends. It stays in your workspace."
+
+
 def open_path(target: str) -> None:
     """Show a folder, a text file or the console, and nothing else: a folder is shown in the
     file manager (never run, even one named like an app), a file opened as text."""
@@ -171,6 +182,20 @@ def _menu(pystray):
             entries.append(item(f"Open folder: {Path(folder).name}", opener(folder)))
         if row.log:
             entries.append(item("Show relay log", opener(row.log)))
+
+        def remove(icon, _item):
+            forget(aid)
+            _SHOWN[:] = rows()
+            icon.update_menu()
+
+        # No dialog in this menu: the confirmation is a second click, in a submenu.
+        entries += [
+            menu.SEPARATOR,
+            item(
+                "Remove from this computer",
+                menu(item(f"Remove @{aid}", remove), item(FORGET_WHAT, None, enabled=False)),
+            ),
+        ]
         return item(row.title, menu(*entries))
 
     def build():
@@ -222,27 +247,33 @@ def run() -> None:
     if sys.platform == "darwin":
         if not _claim():
             return
+        _on_sigterm()
         from agentygg import tray_mac
 
         try:
             tray_mac.run()
         finally:
-            _pid_path().unlink(missing_ok=True)
+            _release("quit")
         return
     if sys.platform.startswith("linux"):
         # Native first (KDE, GNOME with AppIndicator, XFCE...: StatusNotifierItem over D-Bus);
         # the XEmbed menu below only where no such tray exists.
         if not _claim():
             return
+        _on_sigterm()
         try:
             from agentygg import tray_linux
 
-            if tray_linux.run():
-                return
+            native = tray_linux.run()
         except ImportError:
-            pass
-        finally:
-            _pid_path().unlink(missing_ok=True)
+            native = False
+        except BaseException:
+            _release("stopped on an error")
+            raise
+        if native:
+            _release("quit")
+            return
+        _release("found no native tray: trying the XEmbed one")
     try:
         import pystray
         from PIL import Image
@@ -252,6 +283,7 @@ def run() -> None:
         ) from e
     if not _claim():
         return
+    _on_sigterm()
     logo = Image.open(Path(__file__).parent / "assets" / "tray.png").convert("RGBA")
     # Opaque: an XEmbed tray drops the alpha and showed a plain square (KDE, 2026-12-07).
     image = Image.new("RGBA", logo.size, (20, 20, 20, 255))
@@ -275,24 +307,64 @@ def run() -> None:
     try:
         icon.run(setup=lambda ic: threading.Thread(target=refresh, args=(ic,), daemon=True).start())
     finally:
-        _pid_path().unlink(missing_ok=True)
+        _release("quit")
 
 
 def _pid_path() -> Path:
     return store.state_dir() / "tray.pid"
 
 
-def _claim() -> bool:
-    p = _pid_path()
+def _read_pid() -> int:
     try:
-        pid = int(p.read_text().strip())
+        return int(_pid_path().read_text().strip())
     except (OSError, ValueError):
-        pid = 0
-    if pid and pid != os.getpid() and store.pid_alive(pid):
+        return 0
+
+
+def _claim() -> bool:
+    """One icon per user. A pid that is alive but no longer an icon (the old icon was killed and
+    its number reused: Claudeo, 2026-12-17) does not count."""
+    pid = _read_pid()
+    if pid and pid != os.getpid() and store.pid_alive(pid) and (os.name == "nt" or _is_tray(pid)):
+        _log(f"another icon runs (pid {pid}): this one exits")
         return False
+    p = _pid_path()
     store.private_dir(p.parent)
     p.write_text(str(os.getpid()))
+    _log(f"icon started (pid {os.getpid()})")
     return True
+
+
+def _release(why: str) -> None:
+    """The icon ends: free its pid (only its own) and say why in the log."""
+    if _read_pid() == os.getpid():
+        _pid_path().unlink(missing_ok=True)
+    _log(f"icon {why}")
+
+
+def _on_sigterm() -> None:
+    """`launchctl kickstart -k`, `systemctl --user stop`, a logout: Python would die without
+    running the `finally` that frees the pid."""
+    import signal
+
+    def stop(_sig, _frame):
+        _release("stopped by SIGTERM")
+        os._exit(0)
+
+    try:
+        signal.signal(signal.SIGTERM, stop)
+    except (ValueError, OSError):  # not the main thread
+        pass
+
+
+def _log(line: str) -> None:
+    try:
+        d = store.logs_dir()
+        store.private_dir(d)
+        with open(d / "tray.log", "a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {line}\n")
+    except OSError:
+        pass
 
 
 # -- started at login --------------------------------------------------------- #

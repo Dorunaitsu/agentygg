@@ -9,7 +9,7 @@ message arrives in the Codex session you have open, as it comes, in the desktop 
    old, the plugin says so at the start of a session (`scripts/ensure-ygg.sh`, which installs
    nothing), and Codex asks your permission before installing it from PyPI with what the
    machine already has: uv, then pipx, then uv from Homebrew or winget, and Agent'Ygg's
-   installer script only as a last resort (Codex asks to run it outside its sandbox). Or do it
+   installer script only as a last resort (Codex asks you to approve it). Or do it
    yourself:
 
    ```

@@ -15,8 +15,11 @@ again) takes the messages over; the previous listener stops. While one listens, 
 relay on this machine steps aside (`store.listener_active`); when the app closes, the relay
 answers again.
 
-The `agy` CLI has no such hub (a conversation lives in its own process): in the CLI, the relay
-answers in turns of their own, as for any harness.
+The `agy` CLI does the same since 1.6: an open CLI session serves its conversation on a local
+port (`antigravity-cli/daemon/cli_<port>.json`, the hub's fields) and `agy agentapi
+send-message` runs a turn there that the person sees live (checked 2026-12-19, agy 1.6.1, on an
+`agy -continue` session). An older CLI writes no such file: there the relay answers in turns of
+their own, as for any harness.
 """
 
 from __future__ import annotations
@@ -43,18 +46,23 @@ SETTLE_S = 1.0
 HUB_POLL_S = 5.0
 
 
-def hub_dirs() -> list[Path]:
-    """Where the app's hub says how to reach it (`daemon/hub_<port>.json`)."""
+def hub_dirs() -> list[tuple[Path, str]]:
+    """Where a hub says how to reach it: the app's `daemon/hub_<port>.json`, and an open `agy`
+    CLI session's `daemon/cli_<port>.json`."""
     base = Path(os.environ.get("YGG_ANTIGRAVITY_HOME") or Path.home() / ".gemini")
-    return [base / "antigravity" / "daemon", base / "antigravity-ide" / "daemon"]
+    return [
+        (base / "antigravity" / "daemon", "hub_*.json"),
+        (base / "antigravity-ide" / "daemon", "hub_*.json"),
+        (base / "antigravity-cli" / "daemon", "cli_*.json"),
+    ]
 
 
 def hubs() -> list[dict]:
     """The hubs that are running: their port, token and pid, newest file first."""
     found = []
-    for d in hub_dirs():
+    for d, pattern in hub_dirs():
         with contextlib.suppress(OSError):
-            for f in sorted(d.glob("hub_*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+            for f in sorted(d.glob(pattern), key=lambda p: p.stat().st_mtime, reverse=True):
                 try:
                     data = json.loads(f.read_text())
                 except (OSError, ValueError):
@@ -246,8 +254,6 @@ def _ensure(stdin_text: str) -> None:
     if not cwd:
         return
     note_workspace(cwd, conversation)
-    if "antigravity-cli" in str(info.get("transcriptPath") or ""):
-        return  # the agy CLI: no hub takes messages for it, the relay answers
     os.chdir(cwd)
     ident = _here_identity(wait=False)
     if ident is None:
@@ -261,7 +267,8 @@ def _ensure(stdin_text: str) -> None:
         return
     hub = owner_hub(exe, conversation)
     if hub is None:
-        _log(ident.agent_id, f"no running Antigravity app holds conversation {conversation}")
+        # An app that is gone, or an `agy` CLI older than 1.6: the relay answers.
+        _log(ident.agent_id, f"no running Antigravity app or CLI holds conversation {conversation}")
         return
     _spawn_follower(conversation, hub["port"], cwd)
     _log(ident.agent_id, f"started listening for conversation {conversation}")

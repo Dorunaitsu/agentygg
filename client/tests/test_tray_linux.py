@@ -67,3 +67,17 @@ def test_the_menu_lays_out_each_agent_with_its_light_and_switches(monkeypatch):
     assert menu.click(menu.children[first][1])
     assert flipped == [("cc", "messages")]
     assert not menu.click(menu.children[first][0])  # the info line does nothing
+
+
+def test_removing_an_agent_takes_a_second_click(monkeypatch):
+    menu = tray_linux.Menu()
+    menu.build([_row()])
+    agent = menu.children[0][0]
+    trash = menu.children[agent][-1]
+    assert menu.items[trash]["label"] == "Remove from this computer"
+    assert not menu.click(trash)  # the first click only opens the submenu
+    confirm, what = menu.children[trash]
+    assert menu.items[what] == {"label": tray.FORGET_WHAT, "enabled": False}
+    gone = []
+    monkeypatch.setattr(tray, "forget", gone.append)
+    assert menu.click(confirm) and gone == ["cc"]

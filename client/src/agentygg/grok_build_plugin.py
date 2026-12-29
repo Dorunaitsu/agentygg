@@ -97,7 +97,7 @@ def hook_main(stdin_text: str, wait_s: float = WAIT_S) -> int:
 def _wait(stdin_text: str, wait_s: float) -> dict:
     from agentygg.api import Gateway
     from agentygg.cli import _here_identity
-    from agentygg.listen import GOT_MESSAGE, _confirm, listen, listen_nonce
+    from agentygg.listen import GOT_MESSAGE, _confirm, has_relay, listen, listen_nonce
 
     if os.environ.get("YGG_RELAY"):
         return {}  # a turn the relay started: the relay delivers there
@@ -129,7 +129,17 @@ def _wait(stdin_text: str, wait_s: float) -> dict:
         gw = Gateway(ident, nonce=listen_nonce(agent_id))
         try:
             taken: list[str] = []
-            code = await listen(gw, timeout=wait_s, out=lines.append, alive=alive, taken=taken)
+            # No relay behind this hook (the default for Grok Build): never give up when the
+            # gateway is out of reach, stopping would leave nobody listening until the person
+            # writes again (2026-12-19: Tyr's hook stopped at a maintenance wake of a sleeping Mac).
+            code = await listen(
+                gw,
+                timeout=wait_s,
+                out=lines.append,
+                alive=alive,
+                taken=taken,
+                give_up=has_relay(agent_id),
+            )
             if code == GOT_MESSAGE and taken and alive():
                 # Handed to Grok Build with this hook's answer: confirmed now, the hook cannot
                 # tell later. The conversation answers next: the relay stays aside meanwhile.
@@ -148,17 +158,28 @@ def _wait(stdin_text: str, wait_s: float) -> dict:
         return {}
     delivered = bool(lines) and lines[-1] == ""
     if not delivered:
+        why = _why(lines, alive)  # before the mark goes
         if _read_mark(agent_id).get("pid") == os.getpid():
             store.clear_listen(agent_id)  # nobody waits now: the relay answers again
             with contextlib.suppress(OSError):
                 _mark(agent_id).unlink()
-        _log(agent_id, f"stopped waiting for conversation {conversation}")
+        _log(agent_id, f"stopped waiting for conversation {conversation}: {why}")
         return {}
     messages = [ln for ln in lines[:-1] if ln and not ln.startswith("ygg listen stopped")]
     if not messages:
         return {}
     _log(agent_id, f"delivered {len(messages)} message(s) to conversation {conversation}")
     return {"followup_message": delivery(messages)}
+
+
+def _why(lines: list[str], alive) -> str:
+    """Why a hook stopped without delivering, for its log."""
+    said = next((ln for ln in reversed(lines) if ln.startswith("ygg listen stopped")), "")
+    if said:
+        return said.removeprefix("ygg listen stopped: ")
+    if not alive():
+        return "Grok Build closed or a newer conversation took over"
+    return "waited its full time"
 
 
 def hooks_entry(ygg: str) -> dict:

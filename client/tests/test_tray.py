@@ -1,6 +1,7 @@
 """The tray icon's content (Ray, 2026-12-07), without a desktop: the agents of this machine with
 their switches, relays and folders, and the switches it flips."""
 
+import os
 import sys
 
 import pytest
@@ -78,7 +79,34 @@ def test_one_icon_per_user(home, monkeypatch):
     assert tray._claim()  # our own pid: still ours
     tray._pid_path().write_text("1")  # another, alive process
     monkeypatch.setattr(store, "pid_alive", lambda pid: True)
+    monkeypatch.setattr(tray, "_is_tray", lambda pid: True)
     assert not tray._claim()
+
+
+def test_a_dead_icons_pid_taken_by_another_process_does_not_block_a_new_icon(home, monkeypatch):
+    """Claudeo, 2026-12-17: the icon was killed, its pid went to an unrelated process, and the
+    next icon saw that pid alive and never started."""
+    tray._pid_path().parent.mkdir(parents=True, exist_ok=True)
+    tray._pid_path().write_text("4242")
+    monkeypatch.setattr(store, "pid_alive", lambda pid: True)
+    monkeypatch.setattr(tray, "_is_tray", lambda pid: False)
+    assert tray._claim()
+    assert tray._pid_path().read_text() == str(os.getpid())
+
+
+def test_a_stopped_icon_frees_its_pid_and_says_why(home):
+    assert tray._claim()
+    tray._release("stopped by SIGTERM")
+    assert not tray._pid_path().exists()
+    log = (store.logs_dir() / "tray.log").read_text()
+    assert "icon stopped by SIGTERM" in log
+
+
+def test_an_icon_never_frees_another_icons_pid(home):
+    tray._pid_path().parent.mkdir(parents=True, exist_ok=True)
+    tray._pid_path().write_text("4242")
+    tray._release("quit")
+    assert tray._pid_path().read_text() == "4242"
 
 
 def test_the_icon_only_shows_folders_logs_and_the_console(tmp_path, monkeypatch):
@@ -150,3 +178,91 @@ def test_on_linux_the_icon_starts_in_its_own_systemd_unit(monkeypatch):
         ]
     ]
     assert popens == []
+
+
+def test_the_trash_button_takes_an_agent_off_this_computer(home, monkeypatch):
+    """Ray, 2026-12-21: removing an agent should not need a command, and a removed agent's relay
+    kept running. The button stops the relay, ends the sign-in here and drops the identity."""
+    from agentygg import login
+
+    store.save(store.Identity("mars", "lab", "yga_x", refresh_token="ygr_x", client_id="c"))
+    store.save(store.Identity("keep", "lab", "yga_y"))
+    relays, revoked = {"mars"}, []
+
+    def remove(aid):
+        had = aid in relays
+        relays.discard(aid)
+        return had
+
+    monkeypatch.setattr(service, "remove", remove)
+    monkeypatch.setattr(service, "listed", lambda: [])
+    monkeypatch.setattr(login, "revoke", lambda api, cid, token: revoked.append(token))
+
+    assert tray.forget("mars")
+    assert not relays and revoked == ["ygr_x"]
+    assert [r.agent_id for r in tray.rows()] == ["keep"]
+    assert not tray.forget("mars")  # nothing left to remove
+
+
+def test_the_trash_button_works_without_a_service_manager(home, monkeypatch):
+    def no_manager(_aid):
+        raise RuntimeError("no systemd")
+
+    store.save(store.Identity("solo", "lab", "yga_x"))
+    monkeypatch.setattr(service, "remove", no_manager)
+    assert tray.forget("solo") and store.all_ids() == []
+
+
+def test_removing_a_relay_already_gone_is_not_an_error(home, monkeypatch, capsys):
+    from agentygg import cli
+
+    monkeypatch.setattr(service, "remove", lambda _aid: False)
+    cli.main(["relay", "remove", "mars"])
+    assert "nothing to remove" in capsys.readouterr().out
+
+
+def test_removing_an_agent_leaves_nothing_of_it_behind(home, tmp_path, monkeypatch):
+    """Ray removed Grok from the tray, 2026-12-21: its listen marks and its folder binding
+    stayed. They go with it now; another agent's (even one whose id starts the same) stay."""
+    monkeypatch.setattr(service, "remove", lambda _aid: False)
+    store.save(store.Identity("grok", "lab", "yga_x"))
+    store.save(store.Identity("grok-2", "lab", "yga_y"))
+    mine, other = tmp_path / "mine", tmp_path / "other"
+    mine.mkdir()
+    other.mkdir()
+    store.write_pointer(mine, "grok")
+    store.write_pointer(other, "grok-2")
+    for name in ("grok.listen", "grok.grok-build", "grok-2.listen"):
+        (store.state_dir() / name).write_text("x")
+
+    assert tray.forget("grok")
+    left = sorted(p.name for p in store.state_dir().iterdir())
+    assert "grok.listen" not in left and "grok.grok-build" not in left and "grok-2.listen" in left
+    assert store.folders("grok") == [] and store.folders("grok-2") == [str(other.resolve())]
+
+
+def test_a_removed_agent_comes_back_with_its_messages_on(home, monkeypatch):
+    """Its switches go with it: connected again under the same name, it was silent (2026-12-29)."""
+    monkeypatch.setattr(service, "remove", lambda _aid: False)
+    store.save(store.Identity("mars", "lab", "yga_x"))
+    store.set_off("mars", "messages", True)
+    store.set_off("mars-2", "messages", True)
+    assert tray.forget("mars")
+    assert not store.is_off("mars", "messages") and store.is_off("mars-2", "messages")
+
+
+def test_removing_an_agent_never_touches_another_ones_files(home, tmp_path, monkeypatch):
+    """An id may hold a dot, or be the name of a file every agent shares."""
+    monkeypatch.setattr(service, "remove", lambda _aid: False)
+    folder = tmp_path / "f"
+    folder.mkdir()
+    for aid in ("mars", "mars.test", "bindings", "tray"):
+        store.save(store.Identity(aid, "lab", "yga_x"))
+    store.write_pointer(folder, "mars.test")
+    (store.state_dir() / "mars.test.listen").write_text("x")
+    (store.state_dir() / "tray.pid").write_text("1")
+    for aid in ("mars", "bindings", "tray"):
+        assert tray.forget(aid)
+    assert (store.state_dir() / "mars.test.listen").exists()
+    assert (store.state_dir() / "tray.pid").exists()
+    assert store.folders("mars.test") == [str(folder.resolve())]

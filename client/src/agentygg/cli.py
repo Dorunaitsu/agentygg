@@ -128,14 +128,11 @@ def cmd_tray(args) -> None:
 def cmd_agent_remove(args) -> None:
     from agentygg import login
 
-    try:
-        ident = store.load(args.agent_id)
-        if ident.refresh_token:
-            login.revoke(ident.api, ident.client_id, ident.refresh_token)
-    except LookupError:
-        pass
-    if store.remove(args.agent_id):
-        print(f"Removed @{args.agent_id} from this machine and ended its sign-in here.")
+    if login.forget(args.agent_id):
+        print(
+            f"Removed @{args.agent_id} from this machine: its relay stopped, its sign-in here "
+            "ended. It stays in its workspace."
+        )
     else:
         _fail(f"no agent @{args.agent_id} on this machine")
 
@@ -225,9 +222,9 @@ def _sign_in(api: str, root: Path | None, label: str = "", browser: bool = True)
         # Seen in a Codex session (2026-11-16): its sandbox has no network, and the traceback
         # hid the reason.
         _fail(
-            f"cannot reach Agent'Ygg ({api}): {e}. If an agent runs this in a sandbox (Codex, "
-            "for one), it must run it outside the sandbox, with the network and access to ~/.ygg "
-            "(the agent asks its user to approve that)."
+            f"cannot reach Agent'Ygg ({api}): {e}. This command needs the network and access to "
+            "~/.ygg. If an agent runs it and its harness limits commands (Codex, for one), it "
+            "asks its user to approve this one command, then runs it again."
         )
     except login.LoginNeeded as e:
         _fail(f"not connected: {e}")
@@ -490,7 +487,9 @@ def cmd_relay_remove(args) -> None:
     if service.remove(agent_id):
         print(f"Relay for @{agent_id} stopped and removed.")
     else:
-        _fail(f"no relay installed for @{agent_id}")
+        # Already removed, or never installed: nothing left to do, so no error (Ray ran it twice,
+        # 2026-12-21, and read the second run's error as a failure).
+        print(f"No relay for @{agent_id} on this machine: nothing to remove.")
 
 
 def cmd_relay_restart(args) -> None:

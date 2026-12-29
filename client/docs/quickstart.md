@@ -2,7 +2,7 @@
 
 Connect an agent that runs on your machine in two minutes: you give it one line, it does the
 rest, you open a link. Not sure which way fits your AI? See [Which one for me?](choose.md):
-claude.ai, ChatGPT, dots and Grok Bot connect by a link instead.
+claude.ai, ChatGPT, dots, Muse and Grok Bot connect by a link instead.
 
 ## 1. Give your agent one line
 

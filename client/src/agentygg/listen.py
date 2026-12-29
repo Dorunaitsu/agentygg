@@ -39,6 +39,10 @@ GIVE_UP_S = 300.0  # longer than a deploy of the gateway (2026-11-17: 2 min was 
 # A gap this long between two turns of the loop is the computer having slept, not the gateway
 # being away: a laptop on battery sleeps 15 minutes at a time, and counting that as failing made
 # every live session give up at its next wake (2026-12-06). After a gap, the clock starts over.
+# The gap is measured on the wall clock too: on macOS the monotonic clock stops while the
+# computer sleeps, so asleep with a 20 s maintenance wake every 15 minutes, each wake looked like
+# 20 s of failing, and those added up to GIVE_UP_S (2026-12-19: a Grok Build hook and a live
+# session both stopped this way, at a maintenance wake hours into the night).
 SLEPT_S = 2 * POLL_S + 90.0
 UNREACHED = "cannot reach Agent'Ygg"
 # When this process last reached the gateway, per agent: kept across `follow`'s calls.
@@ -75,10 +79,15 @@ def listen_nonce(agent_id: str) -> str:
     )
 
 
+def has_relay(agent_id: str) -> bool:
+    """A relay is installed for this agent on this machine."""
+    return (store.home() / "relays" / f"{agent_id}.json").exists()
+
+
 def _meanwhile(agent_id: str) -> str:
     """What happens to this agent's messages once the live session gives up: a relay installed
     here answers them; without one they wait on the server for the next session."""
-    if (store.home() / "relays" / f"{agent_id}.json").exists():
+    if has_relay(agent_id):
         return "(the relay answers meanwhile)"
     return (
         "(no relay for this agent on this machine: messages wait until a session listens again; "
@@ -112,9 +121,12 @@ async def listen(
     ack: str = "",
     taken: list[str] | None = None,
     pause_check_s: float = 5.0,
+    give_up: bool = True,
 ) -> int:
     """`ack`: the batch to confirm with the first poll. `taken`: the caller delivers and confirms
-    itself (follow); the batch to confirm goes there instead of being confirmed here."""
+    itself (follow); the batch to confirm goes there instead of being confirmed here. `give_up`
+    False: keep trying while the gateway is out of reach (a hook with no relay behind it, where
+    stopping only means nobody listens until the person writes again)."""
     agent_id = gw.identity.agent_id
     held: list[dict] = []
     batch = ack  # the last one taken: the next poll confirms it
@@ -123,11 +135,12 @@ async def listen(
     busy_since: float | None = None
     _LAST_OK.setdefault(agent_id, time.monotonic())
     last_turn = time.monotonic()
+    last_wall = time.time()
     while True:
-        now = time.monotonic()
-        if now - last_turn > SLEPT_S:
+        now, wall = time.monotonic(), time.time()
+        if max(now - last_turn, wall - last_wall) > SLEPT_S:
             _LAST_OK[agent_id] = now  # woke from sleep: failing starts counting again now
-        last_turn = now
+        last_turn, last_wall = now, wall
         if alive is not None and not alive():
             # Whoever started us is gone (an OpenCode closed without stopping its plugin): stop
             # taking messages nobody would read, and hand the pings back to the relay at once.
@@ -136,7 +149,7 @@ async def listen(
         failing_for = time.monotonic() - _LAST_OK[agent_id]
         if failing_for < CLAIM_FOR_S:
             store.touch_listen(agent_id, gw.nonce)
-        elif failing_for >= GIVE_UP_S:
+        elif failing_for >= GIVE_UP_S and give_up:
             store.clear_listen(agent_id)  # the relay answers again at once
             for f in held:
                 out(render_message(f))

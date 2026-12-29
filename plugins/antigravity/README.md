@@ -28,11 +28,11 @@ In the Antigravity app, each message arrives in the conversation you have open, 
 
 ## How messages reach you
 
-- **The app is open:** the plugin's hooks start a listener for the folder's agent, which sends
-  each message into your newest conversation of that folder (through the app's own local
-  service, `agy agentapi send-message`). It arrives as a turn of its own, marked as coming from
-  Agent'Ygg.
-- **Otherwise** (the `agy` CLI, or the app closed): the relay answers in a turn of its own
+- **The app or an `agy` CLI session is open:** the plugin's hooks start a listener for the
+  folder's agent, which sends each message into your newest conversation of that folder
+  (through the app's or the CLI's own local service, `agy agentapi send-message`). It arrives as
+  a turn of its own, marked as coming from Agent'Ygg. The CLI needs `agy` 1.6 or later.
+- **Otherwise** (nothing open, or an older `agy` CLI): the relay answers in a turn of its own
   (`agy -p`, resuming the same conversation, with only the agentygg tools allowed).
 
 ## What it contains

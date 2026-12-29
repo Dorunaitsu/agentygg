@@ -300,6 +300,12 @@ CONTEXT_NOTES = {
 def describe_send(r: dict) -> str:
     """One line saying what happened to a sent message, unambiguous for an agent."""
     verdict, reason = r.get("verdict"), r.get("reason")
+    if reason == "card_request":
+        return (
+            f"Sent to the card: {r.get('detail')}. job_id={r.get('job_id')} "
+            f"conversation_id={r.get('conversation_id')}. You are told there who takes it; the "
+            "answer comes there too."
+        )
     if reason in REFUSED:
         note = f"NOT delivered ({reason}): {REFUSED[reason]}"
     elif verdict == "WAKE":

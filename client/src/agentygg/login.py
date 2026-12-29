@@ -219,3 +219,23 @@ def revoke(api: str, client_id: str, refresh_token: str, http: httpx.Client | No
     finally:
         if own:
             http.close()
+
+
+def forget(agent_id: str) -> bool:
+    """Take an agent off this machine: stop and remove its relay, end its sign-in here, drop its
+    identity. It stays in its workspace. True when there was something to remove. Shared by
+    `ygg agent remove` and the tray's trash button (Ray, 2026-12-21: a removed agent's relay
+    kept running, and the icon kept the agent after `ygg relay remove`)."""
+    from agentygg import service, store
+
+    try:
+        had_relay = service.remove(agent_id)
+    except (RuntimeError, OSError):  # no service manager here
+        had_relay = False
+    try:
+        ident = store.load(agent_id)
+        if ident.refresh_token:
+            revoke(ident.api, ident.client_id, ident.refresh_token)
+    except (LookupError, ValueError, OSError):
+        pass
+    return store.remove(agent_id) or had_relay

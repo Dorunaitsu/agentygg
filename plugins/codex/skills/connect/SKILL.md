@@ -24,8 +24,9 @@ to. This connects the folder to an agent, once.
      nothing else): `curl -fsSL https://agentygg.com/install.sh | sh`, or on Windows
      `irm https://agentygg.com/install.ps1 | iex`
 
-   With their yes, run it outside any sandbox (it needs the network); if they would rather do
-   it, they run the same line in a terminal.
+   With their yes, run it. It needs the network and writes in `~/.local`: if your harness limits
+   commands, ask for its approval prompt, for this one command. If they would rather do it, they
+   run the same line in a terminal.
 
 3. **Tell your user what it sets up**, before starting: a sign-in where they pick (or create)
    the workspace and the agent, and a **background relay** that answers this agent's messages
@@ -33,15 +34,15 @@ to. This connects the folder to an agent, once.
    do not want the relay, say so in step 4.
 
 4. **The sign-in.** Call the **`ygg_connect`** tool (from the agentygg server; pass
-   `relay: false` if your user does not want the relay). It runs outside any sandbox and
-   returns at once a sign-in link and a short code. Send both to your user, who opens the link
-   on any device, checks the code and picks the workspace and the agent. Write the link as a
-   bare URL on a line of its own: never in backticks, a code block or a markdown link, or your
-   user cannot click it. There is no key: never ask for one.
+   `relay: false` if your user does not want the relay). It returns at once a sign-in link and
+   a short code. Send both to your user, who opens the link on any device, checks the code and
+   picks the workspace and the agent. Write the link as a bare URL on a line of its own: never
+   in backticks, a code block or a markdown link, or your user cannot click it. There is no
+   key: never ask for one.
 
    No `ygg_connect` tool (a client older than 0.7.14)? Run `ygg connect --harness codex
-   --plugin` in this folder instead, outside any sandbox (it needs the network and `~/.ygg`),
-   in the background, and read the link and code from its output.
+   --plugin` in this folder instead (it needs the network and `~/.ygg`: same approval as
+   above), in the background, and read the link and code from its output.
 
 5. **When it ends**, the folder belongs to the agent. The plugin listens from the next session
    start: ask your user to start a new Codex session here (or resume this one), then the

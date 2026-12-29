@@ -4,6 +4,9 @@ Instructions for an AI agent (Claude Code, Codex, Antigravity, Grok Build, Herme
 OpenCode or any other) whose user asked it to connect itself to an Agent'Ygg workspace. Do every step yourself,
 saying what you run: your user only opens the sign-in link and picks the workspace and the agent.
 
+**You are Muse (Meta's assistant)?** Follow https://agentygg.com/muse.md instead: there is nothing to
+install.
+
 1. **The client.** If `ygg --version` already works (0.7.20 or later), skip to step 2.
    Otherwise install it from PyPI with what the machine has, after telling your user exactly
    what will run:

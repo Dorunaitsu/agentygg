@@ -139,18 +139,43 @@ def test_the_hook_always_answers_an_empty_object(home, capsys, monkeypatch):
     assert _hook({"conversationId": "c1", "cwd": str(home)}, capsys).strip() == "{}"
 
 
-def test_the_hook_notes_the_folder_and_leaves_the_cli_to_the_relay(home, capsys, monkeypatch):
-    spawned = []
-    monkeypatch.setattr(ag, "_spawn_follower", lambda *a: spawned.append(a))
+def test_the_hook_listens_in_the_agy_cli_too(home, capsys, monkeypatch):
+    """2026-12-19: since agy 1.6 an open CLI session serves its conversation like the app's hub
+    does (Mars, in `agy -continue`, saw a test message live). The hook no longer leaves the CLI
+    to the relay: when a server holds the conversation, it listens there."""
+    store.save(store.Identity("bot", "lab", _key("lab", "bot")))
     proj = home / "proj"
     proj.mkdir()
+    store.write_pointer(proj, "bot")
+    spawned = []
+    monkeypatch.setattr(ag, "_spawn_follower", lambda *a: spawned.append(a))
+    monkeypatch.setattr(ag, "_agy", lambda: "/bin/agy")
+    monkeypatch.setattr(ag, "owner_hub", lambda exe, conv: {"port": 57917, "pid": 1, "token": ""})
     info = {
         "conversationId": "c1",
         "cwd": str(proj),
         "transcriptPath": str(home / ".gemini/antigravity-cli/brain/c1/transcript.jsonl"),
     }
     assert _hook(info, capsys).strip() == "{}"
-    assert ag.recent_workspace() == str(proj) and spawned == []
+    assert ag.recent_workspace() == str(proj) and spawned == [("c1", 57917, str(proj))]
+
+
+def test_an_open_agy_cli_session_counts_as_a_hub(home):
+    d = home / ".gemini" / "antigravity-cli" / "daemon"
+    d.mkdir(parents=True)
+    (d / "cli_57917.json").write_text(
+        json.dumps(
+            {
+                "pid": os.getpid(),
+                "httpsPort": 0,
+                "httpPort": 57917,
+                "csrfToken": "t",
+                "subclientType": "cli",
+            }
+        )
+    )
+    (d / "hub_1.json").write_text(json.dumps({"pid": os.getpid(), "httpPort": 1}))  # not ours
+    assert [(h["port"], h["token"]) for h in ag.hubs()] == [(57917, "t")]
 
 
 def test_the_hook_leaves_a_folder_of_no_agent(home, capsys, monkeypatch):

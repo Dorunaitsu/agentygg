@@ -12,6 +12,8 @@ from pathlib import Path
 
 import objc
 from AppKit import (
+    NSAlert,
+    NSAlertFirstButtonReturn,
     NSApp,
     NSBox,
     NSApplication,
@@ -160,6 +162,20 @@ class Panel(NSObject):
     def openFolder_(self, sender):
         tray.open_path(str(sender.identifier()))
 
+    def trash_(self, sender):
+        aid = str(sender.identifier())
+        self.popover.performClose_(None)
+        alert = NSAlert.alloc().init()
+        alert.setMessageText_(f"Remove @{aid} from this computer?")
+        alert.setInformativeText_(tray.FORGET_WHAT)
+        alert.addButtonWithTitle_("Remove")
+        alert.addButtonWithTitle_("Cancel")
+        alert.buttons()[0].setHasDestructiveAction_(True)
+        NSApp.activateIgnoringOtherApps_(True)
+        if alert.runModal() == NSAlertFirstButtonReturn:
+            tray.forget(aid)
+        self.rebuild(tray.rows())
+
     def openConsole_(self, _sender):
         self.popover.performClose_(None)
         tray.open_path(tray.CONSOLE)
@@ -190,6 +206,16 @@ class Panel(NSObject):
         return b
 
     @objc.python_method
+    def _trash_button(self, aid: str):
+        tip = "Remove from this computer"
+        img = NSImage.imageWithSystemSymbolName_accessibilityDescription_("trash", tip)
+        b = NSButton.buttonWithImage_target_action_(img, self, "trash:")
+        b.setBordered_(False)
+        b.setToolTip_(tip)
+        b.setIdentifier_(aid)
+        return b
+
+    @objc.python_method
     def _agent(self, row: tray.Row):
         title = _row_stack(
             [
@@ -203,6 +229,7 @@ class Panel(NSObject):
                     else []
                 ),
                 *([self._icon_button("doc.text", "Relay log", row.log)] if row.log else []),
+                self._trash_button(row.agent_id),
             ]
         )
         title.widthAnchor().constraintEqualToConstant_(WIDTH - 32).setActive_(True)

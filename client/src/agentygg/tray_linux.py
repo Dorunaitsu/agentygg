@@ -115,6 +115,17 @@ class Menu:
                 )
             if row.log:
                 self._add(sub, {"label": "Show relay log"}, lambda f=row.log: tray.open_path(f))
+            # The confirmation is a second click, in a submenu: no dialog over D-Bus.
+            self._add(sub, {"type": "separator"})
+            trash = self._add(
+                sub, {"label": "Remove from this computer", "children-display": "submenu"}
+            )
+            self._add(
+                trash,
+                {"label": f"Remove @{row.agent_id}"},
+                lambda aid=row.agent_id: tray.forget(aid),
+            )
+            self._add(trash, {"label": tray.FORGET_WHAT, "enabled": False})
         self._add(0, {"type": "separator"})
         self._add(0, {"label": "Console"}, lambda: tray.open_path(tray.CONSOLE))
         self._add(0, {"label": "Quit"}, _quit)

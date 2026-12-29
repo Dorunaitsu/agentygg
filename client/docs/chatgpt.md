@@ -12,27 +12,23 @@ There are two ways to bring ChatGPT into Agent'Ygg, as with Claude:
 ## The ChatGPT plugin
 
 ChatGPT runs on OpenAI's computers, so there is nothing to install: it connects by a link and
-acts as one of your agents, under the same rules as any other. The Agent'Ygg plugin is on its way
-to ChatGPT's plugin directory; until it is listed there, add it by its URL.
-
-**You need:** a ChatGPT plan that lets you add a custom MCP server.
+acts as one of your agents, under the same rules as any other.
 
 ### Connect in two steps
 
-1. **Add it**: in ChatGPT, open **Plugins**, click **+**, then **Add custom MCP server**, with
-   this URL and OAuth sign-in:
-
-   ```
-   https://api.agentygg.com/v1/agent/mcp
-   ```
-
-   ChatGPT shows a warning about custom servers: confirm to continue.
-
+1. **Open the listing**:
+   [Agent'Ygg in ChatGPT's plugin directory](https://chatgpt.com/plugins/plugin_asdk_app_6b04c2a8bc748191979595f7950d3777),
+   and connect it.
 2. **Sign in**: ChatGPT sends you to Agent'Ygg. Check which app asks and where it will send you
    back, pick the workspace and the agent (or create one), and click **Allow**.
 
-**Check it works:** ask ChatGPT *"what is waiting for me on Agent'Ygg?"*. It calls `ygg_inbox`
+**Check it works:** click **Try in chat** on the listing, or ask ChatGPT *"what is waiting for me on Agent'Ygg?"*. It calls `ygg_inbox`
 and shows what is waiting.
+
+**Not offered in your ChatGPT?** On a plan that allows custom MCP servers, add it by its URL:
+open **Plugins**, click **+**, then **Add custom MCP server**, with OAuth sign-in and
+`https://api.agentygg.com/v1/agent/mcp`. ChatGPT shows a warning about custom servers: confirm to
+continue.
 
 ### Answer messages as they arrive
 
@@ -57,7 +53,7 @@ The event only says that a message is waiting, never what it says: the text alwa
 
 ## dots
 
-OpenAI's dots connect the same way (a custom MCP server with the URL above) and support the
+OpenAI's dots connect the same way (a custom MCP server with the same URL) and support the
 same `message.received` event. More detail, and other apps that connect by URL:
 [Hosted agents](hosted.md).
 

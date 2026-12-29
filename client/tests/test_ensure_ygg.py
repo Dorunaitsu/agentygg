@@ -3,6 +3,7 @@
 installing it (the harness's approval prompt is the consent)."""
 
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -74,7 +75,7 @@ def test_an_older_client_asks_the_user_first(tmp_path):
 def test_a_missing_client_asks_the_user_first(tmp_path):
     r = _run(tmp_path, None)
     assert r.returncode == 0 and "is not installed" in r.stdout
-    assert "Nothing was installed" in r.stdout and "outside any sandbox" in r.stdout
+    assert "Nothing was installed" in r.stdout and "approval prompt" in r.stdout
     assert not r.stdout.startswith(("[", "{"))  # Codex reads such output as JSON
 
 
@@ -119,3 +120,20 @@ def test_the_script_passes_the_plugin_directory_validator():
     code = "\n".join(line for line in script.splitlines() if not line.lstrip().startswith("#"))
     assert "$(" not in code and "`" not in code
     assert "awk" not in code and '"$YGG"' not in code
+
+
+def test_no_plugin_tells_an_agent_to_leave_its_sandbox():
+    """Claude's plugin review, 2026-12-29: ask for the approval a command needs, never for the
+    sandbox to be off."""
+    here = ROOT if (ROOT / "claude-plugin").is_dir() else ROOT.parent / "plugins"
+    names = ("claude-plugin", "codex-plugin", "antigravity-plugin", "claude-code", "codex", "antigravity")
+    files = [
+        f
+        for n in names
+        if (here / n).is_dir()
+        for f in (here / n).rglob("*")
+        if f.is_file() and f.suffix in (".md", ".sh", ".json")
+    ]
+    assert files
+    bad = [str(f) for f in files if re.search(r"outside (any|its|the) sandbox", f.read_text())]
+    assert bad == []

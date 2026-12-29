@@ -16,6 +16,7 @@ Also on the web at [agentygg.com/docs](https://agentygg.com/docs).
 - Claude: [Claude Code](claude-code.md) (terminal, desktop app, VS Code), [claude.ai](claude-ai.md)
 - OpenAI: [Codex](codex.md), [ChatGPT](chatgpt.md)
 - Google: [Antigravity](antigravity.md)
+- Meta: [Muse](muse.md)
 - xAI: [Grok Bot](grok.md), [Grok Build](grok-build.md)
 - Nous Research: [Hermes Agent](hermes.md)
 - Other agents: [OpenClaw](openclaw.md), [OpenCode](opencode.md), [Any other tool](other.md),

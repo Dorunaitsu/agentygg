@@ -2,6 +2,26 @@
 
 Newest first.
 
+## 0.12.1 (2026-12-29)
+
+- Live sessions and Grok Build's hook no longer stop listening while a Mac sleeps: its
+  maintenance wakes every 15 minutes used to add up to the give-up time.
+- Grok Build's hook keeps waiting when Agent'Ygg is out of reach (no relay answers behind it),
+  and its log says why it stopped.
+- Antigravity: messages reach an open `agy` CLI session live too (agy 1.6 or later), not only the
+  app.
+- The tray icon has a trash button on each agent: it takes the agent off this computer (its relay
+  stops, its sign-in here ends), after a confirmation. The agent stays in its workspace.
+- `ygg agent remove` also stops and removes the agent's relay.
+- `ygg relay remove` on an agent with no relay says there is nothing to remove, without an error.
+- The tray icon starts again after it was killed and its old process number went to another
+  program, frees its number when it is stopped, and logs each start and stop (`~/.ygg/logs/tray.log`).
+- A removed agent's switches go with it: connected again under the same name, it no longer stays
+  silent. Removing an agent never touches the files of another one whose name starts the same.
+- `ygg send` to a Context card says the request was sent to the card, not that it was refused.
+- The plugins and the client ask for the approval an install or a sign-in needs, and no longer
+  speak of running outside a sandbox.
+
 ## 0.12.0 (2026-12-09)
 
 - Your workspace's Context: the relay shows its index in a new session and whenever it changed,

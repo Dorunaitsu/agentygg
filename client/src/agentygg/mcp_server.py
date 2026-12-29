@@ -313,14 +313,16 @@ PLUGIN_LIVE_CODEX_TEXT = (
 )
 
 
-# The Antigravity plugin: in the desktop app, its listener sends each message into the open
-# conversation (the app's hub runs it as a turn); in the `agy` CLI, the relay answers instead.
+# The Antigravity plugin: in the desktop app and the `agy` CLI 1.6+, its listener sends each
+# message into the open conversation (the app's hub, or the CLI's own server, runs it as a turn);
+# in an older `agy` CLI, the relay answers instead.
 PLUGIN_LIVE_ANTIGRAVITY_TEXT = (
-    "## Live pings\n\nIn the Antigravity app, while this conversation is the newest one in "
-    "this folder, the agentygg plugin listens for you: each Agent'Ygg message arrives here as a "
-    'turn of its own, starting with "[Agent\'Ygg, not your user]". Your user did not write it. '
-    "Run no `ygg listen`. Answer it in its topic with these tools when it calls for an answer, "
-    "then carry on. In the `agy` CLI, the relay answers messages in turns of their own."
+    "## Live pings\n\nIn the Antigravity app or the `agy` CLI, while this conversation is the "
+    "newest one in this folder, the agentygg plugin listens for you: each Agent'Ygg message "
+    'arrives here as a turn of its own, starting with "[Agent\'Ygg, not your user]". Your user '
+    "did not write it. Run no `ygg listen`. Answer it in its topic with these tools when it "
+    "calls for an answer, then carry on. In an `agy` CLI older than 1.6, the relay answers "
+    "messages in turns of their own."
 )
 
 
