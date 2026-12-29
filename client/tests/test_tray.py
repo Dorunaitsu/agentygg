@@ -83,6 +83,7 @@ def test_one_icon_per_user(home, monkeypatch):
     assert not tray._claim()
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the check reads `ps`: macOS and Linux only")
 def test_a_dead_icons_pid_taken_by_another_process_does_not_block_a_new_icon(home, monkeypatch):
     """Claudeo, 2026-12-17: the icon was killed, its pid went to an unrelated process, and the
     next icon saw that pid alive and never started."""
