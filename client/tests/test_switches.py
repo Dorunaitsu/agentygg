@@ -156,7 +156,7 @@ def test_a_message_from_a_poll_already_waiting_when_paused_is_not_delivered(home
             if len(Gw.acks) == 1:
                 store.set_off("bot", "messages", True)  # switched off during this poll
                 return {
-                    "wakes": [{"envelope": {"id": "m", "payload": {"text": "hi"}}}],
+                    "wakes": [{"envelope": {"id": "m", "payload": {"text": "PING-XYZ"}}}],
                     "batch": "b1",
                 }
             return {"wakes": [], "batch": ""}
@@ -165,5 +165,6 @@ def test_a_message_from_a_poll_already_waiting_when_paused_is_not_delivered(home
     code = asyncio.run(lst.listen(Gw(), timeout=0.3, out=out.append, pause_check_s=0.01))
     assert code == lst.NOTHING and not any("PING-XYZ" in o for o in out)
     store.set_off("bot", "messages", False)
-    asyncio.run(lst.listen(Gw(), timeout=0.05, out=out.append))
+    # Until its first poll, however slow the machine (50 ms was not enough on a busy CI runner).
+    asyncio.run(lst.listen(Gw(), timeout=10, out=out.append, alive=lambda: len(Gw.acks) < 2))
     assert Gw.acks[1] == ""  # b1 never confirmed: the server hands it over again
