@@ -39,6 +39,7 @@ def test_login_asks_first_then_runs_hermes_own_sign_in(
 ):
     hermes = _fake_hermes(tmp_path)
     monkeypatch.setattr(login.sys, "argv", [str(hermes), "-p", "work", "agentygg", "login"])
+    SECRETS.update({"AGENTYGG_HUMAN_PLATFORM": "telegram", "AGENTYGG_HUMAN_ID": "42"})
     ran, asked = [], []
 
     def run(cmd, **kw):
@@ -248,3 +249,41 @@ def test_login_keeps_a_sender_list_already_set(tmp_path, monkeypatch):
     SECRETS["AGENTYGG_ALLOWED_USERS"] = "system.ygg,claude-code"
     code, config, asked = _login_with(tmp_path, monkeypatch, [])
     assert code == 0 and config == [] and asked == []
+
+
+@pytest.mark.parametrize(
+    ("answers", "saved"),
+    [
+        (
+            ["Telegram", " 42 "],
+            [("AGENTYGG_HUMAN_PLATFORM", "telegram"), ("AGENTYGG_HUMAN_ID", "42")],
+        ),
+        (["telegram", ""], []),
+        ([""], []),
+    ],
+)
+def test_login_asks_whose_chat_it_is_and_stays_off_without_it(
+    tmp_path, monkeypatch, capsys, answers, saved
+):
+    """Teknium's review of 85f345d: the hand-over goes to a DM the owner designated, or is
+    declined. Hermes' injection setting is only turned on once that DM is known."""
+    monkeypatch.setattr(login.sys, "argv", [str(_fake_hermes(tmp_path)), "agentygg", "login"])
+    monkeypatch.setattr(login, "choose_senders", lambda **_kw: None)
+    ran, replies = [], iter(answers)
+    code = login.run_cli(
+        types.SimpleNamespace(agentygg_cmd="login", no_questions=False),
+        ask=lambda q: True,
+        run=lambda cmd, **kw: ran.append(cmd) or _hermes_ok(cmd),
+        pick=lambda q: next(replies),
+    )
+    out = capsys.readouterr().out
+    config = [tuple(c[-2:]) for c in ran if "config" in c]
+    assert code == 0
+    assert config == ([*saved, (login.INJECTION_SETTING, "true")] if saved else [])
+    assert ("nobody else" in out) if saved else ("AGENTYGG_HUMAN_ID" in out and "decline" in out)
+
+
+def test_login_keeps_the_chat_already_designated(tmp_path, monkeypatch, capsys):
+    SECRETS.update({"AGENTYGG_HUMAN_PLATFORM": "telegram", "AGENTYGG_HUMAN_ID": "42"})
+    assert login.designate_owner(run=_hermes_ok, pick=lambda q: pytest.fail("asked again"))
+    assert "telegram, id 42 (kept)" in capsys.readouterr().out

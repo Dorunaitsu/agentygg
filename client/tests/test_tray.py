@@ -3,6 +3,7 @@ their switches, relays and folders, and the switches it flips."""
 
 import os
 import sys
+import types
 
 import pytest
 
@@ -267,3 +268,30 @@ def test_removing_an_agent_never_touches_another_ones_files(home, tmp_path, monk
     assert (store.state_dir() / "mars.test.listen").exists()
     assert (store.state_dir() / "tray.pid").exists()
     assert store.folders("mars.test") == [str(folder.resolve())]
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="launchd")
+def test_installing_again_waits_for_the_running_icon_to_leave(home, tmp_path, monkeypatch):
+    """launchctl refuses to load a job it is still unloading: installed again while the icon
+    ran, the icon was gone until the next login (2026-12-29)."""
+    monkeypatch.setattr(tray, "_plist", lambda: tmp_path / "icon.plist")
+    monkeypatch.setattr(tray.time, "sleep", lambda _s: None)
+    job = {"loaded": True, "leaving": 0}
+
+    def launchctl(argv, **_k):
+        code = 0
+        if argv[1] == "bootout":
+            job["leaving"] = 3
+        elif argv[1] == "print":
+            if job["leaving"]:
+                job["leaving"] -= 1
+                job["loaded"] = job["leaving"] > 0
+            code = 0 if job["loaded"] else 113
+        elif argv[1] == "bootstrap":
+            code = 5 if job["loaded"] else 0
+            job["loaded"] = job["loaded"] and job["leaving"] == 0 or code == 0
+        return types.SimpleNamespace(returncode=code, stdout="", stderr="")
+
+    monkeypatch.setattr(tray.subprocess, "run", launchctl)
+    tray.install()
+    assert job["loaded"] and job["leaving"] == 0

@@ -410,7 +410,14 @@ def install() -> Path | None:
                 f,
             )
         domain = f"gui/{os.getuid()}"
-        subprocess.run(["launchctl", "bootout", f"{domain}/{LABEL}"], capture_output=True)
+        job = f"{domain}/{LABEL}"
+        subprocess.run(["launchctl", "bootout", job], capture_output=True)
+        # launchd refuses a job it is still unloading, and the icon was gone until the next
+        # login: wait (up to 10 s) until it let the old one go.
+        for _ in range(50):
+            if subprocess.run(["launchctl", "print", job], capture_output=True).returncode:
+                break
+            time.sleep(0.2)
         subprocess.run(["launchctl", "bootstrap", domain, str(path)], capture_output=True)
         return path
     if sys.platform.startswith("linux"):

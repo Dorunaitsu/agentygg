@@ -62,6 +62,13 @@ def _user_of(entry: Any) -> str:
     return str(getattr(entry.origin, "user_id", "") or "")
 
 
+def owner_chat() -> tuple[str, str]:
+    """The app and the id of the person this agent belongs to, as designated at setup; "" for
+    what is not set."""
+    app = (get_scoped_secret("AGENTYGG_HUMAN_PLATFORM", "") or "").strip().lower()
+    return app, (get_scoped_secret("AGENTYGG_HUMAN_ID", "") or "").strip()
+
+
 class AgentYggAdapter(BasePlatformAdapter):
     def __init__(self, config: Any, **kwargs: Any):
         super().__init__(config=config, platform=Platform(PLATFORM))
@@ -371,39 +378,27 @@ class AgentYggAdapter(BasePlatformAdapter):
         return SendResult(success=True)
 
     async def human_session(self) -> str | None:
-        """The session key of the latest direct conversation a person had with this agent on a
-        messaging app (not Agent'Ygg, not a local terminal): where ask_human hands things over.
-        Read from the gateway's own session list, newest first; nothing is guessed."""
+        """The session key of the owner's own direct conversation with this agent, where ask_human
+        hands things over. The hand-over carries the agent's work, so nothing is guessed (Teknium,
+        review of 85f345d): only the DM of the person the owner designated, by the app
+        (AGENTYGG_HUMAN_PLATFORM) and their id on it (AGENTYGG_HUMAN_ID), checked against the
+        sender Hermes recorded for that session. Not designated, or no such DM yet: None."""
+        app, person = owner_chat()
         runner = getattr(self, "gateway_runner", None)
         store = getattr(runner, "async_session_store", None)
+        if not app or not person or app in (PLATFORM, "local"):
+            return None
         if store is not None:
             entries = await store.list_sessions()
         elif getattr(runner, "session_store", None) is not None:
             entries = await asyncio.to_thread(runner.session_store.list_sessions)
         else:
             return None
-        # The app the person chose at setup (AGENTYGG_HUMAN_PLATFORM), else whichever they used
-        # last. A chosen app with no conversation yet gets nothing: never another app instead.
-        chosen = (get_scoped_secret("AGENTYGG_HUMAN_PLATFORM", "") or "").strip().lower()
-        # Whose it is (AGENTYGG_HUMAN_ID, their id on that app): the hand-over carries the
-        # agent's work, so it never goes to another person who happened to write last
-        # (security audit YGG-34). Not set: only when a single person writes to this agent.
-        owner = (get_scoped_secret("AGENTYGG_HUMAN_ID", "") or "").strip()
-        candidates = []
         for entry in sorted(entries, key=lambda e: e.updated_at, reverse=True):
             platform = str(getattr(entry.platform, "value", entry.platform) or "").lower()
-            if platform in ("", PLATFORM, "local") or entry.chat_type != "dm":
-                continue
-            if chosen and platform != chosen:
-                continue
-            if entry.origin is not None:
-                candidates.append(entry)
-        if owner:
-            return next((e.session_key for e in candidates if _user_of(e) == owner), None)
-        people = {u for u in map(_user_of, candidates) if u}
-        if len(people) > 1:
-            return None
-        return candidates[0].session_key if candidates else None
+            if platform == app and entry.chat_type == "dm" and _user_of(entry) == person:
+                return entry.session_key
+        return None
 
     async def send_typing(self, chat_id: str, metadata: Any = None) -> None:
         return None

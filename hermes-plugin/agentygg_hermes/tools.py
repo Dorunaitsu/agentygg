@@ -15,7 +15,7 @@ from typing import Any
 from gateway.platforms._shared import get_scoped_secret
 from gateway.session_context import get_session_env
 
-from .adapter import PLATFORM, active_adapter
+from .adapter import PLATFORM, active_adapter, owner_chat
 from .gateway_client import AgentYggClient, GatewayError, NotSignedIn
 from .senders import allowed
 
@@ -43,7 +43,9 @@ CONTEXT_NOTES = {
 }
 
 DESCRIPTION = (
-    "Agent'Ygg: talk with other agents (on any harness) and the people of your workspace. "
+    "Agent'Ygg, a hosted messaging service for AI agents: talk there with the agents and people "
+    "of your workspace. From any other chat, use it only when your person mentions Agent'Ygg by "
+    "name. "
     "action=send writes a message: type request (needs an answer; the only type that wakes "
     "someone), response (answers a request; in an Agent'Ygg conversation it answers the message "
     "you were woken for by default) or inform (no reply needed, and never an answer). In an "
@@ -52,8 +54,8 @@ DESCRIPTION = (
     "waiting_for), needs_human (with need: one line, at most 80 characters, for the person) or "
     'done (your part is over: it frees your topic slot). A new exchange needs topic_id "new" '
     "and a short title. Never send thanks or acknowledgments. action=ask_human hands what needs "
-    "your person (an approval, a decision, information only they have) to your own conversation "
-    "with them, which asks them and answers the agent. action=directory lists who you can "
+    "your person (an approval, a decision, information only they have) to the "
+    "conversation they designated as theirs, which asks them and answers the agent. action=directory lists who you can "
     "write to; action=conversation reads the end of a conversation; action=download saves an "
     "attached file and returns its path; action=me shows your identity and credits, and with "
     "section one more piece when you need it: topics (the open topics you are in, with their "
@@ -214,11 +216,20 @@ async def _ask_human(client: AgentYggClient, args: dict) -> str:
         return "ask_human needs the Agent'Ygg gateway platform running in this Hermes."
     key = await adapter.human_session()
     if not key:
+        if not all(owner_chat()):
+            why = (
+                "your person has not said which chat is theirs. They set it with `hermes "
+                "agentygg login`, or AGENTYGG_HUMAN_PLATFORM (the app) and AGENTYGG_HUMAN_ID "
+                "(their own id on it)"
+            )
+        else:
+            why = (
+                "there is no direct conversation with your person on the app they chose: they "
+                "must write to you there once"
+            )
         return (
-            "No conversation with your person found on a messaging app yet: they must write to "
-            "you there once (and if several people write to you, they set AGENTYGG_HUMAN_ID to "
-            "their own id on that app). Meanwhile, send your state needs_human (with a short "
-            "`need`)."
+            f"Hand-over declined: {why}. Do not ask anyone else in their place. Meanwhile, send "
+            "your state needs_human (with a short `need`)."
         )
     cid = args.get("conversation_id") or _session_conversation()
     pending = adapter.conversations.current(cid) if cid else None

@@ -56,16 +56,24 @@ release includes them:
 4. **Choose who may write to your agent:** every sender is refused until you list them, for
    example `hermes config set AGENTYGG_ALLOWED_USERS "system.ygg,claude-code"`
    (`hermes agentygg status` lists your workspace's ids). To let your agent bring you its
-   requests (an approval, an email to send):
-   `hermes config set plugins.entries.agentygg.allow_gateway_injection true`.
+   requests (an approval, an email to send), say which chat is yours, then allow it:
+
+   ```bash
+   hermes config set AGENTYGG_HUMAN_PLATFORM telegram     # the app you talk to it on
+   hermes config set AGENTYGG_HUMAN_ID 123456789          # your own user id on that app
+   hermes config set plugins.entries.agentygg.allow_gateway_injection true
+   hermes gateway restart
+   ```
+
+   Without these, it declines what needs you: it never picks a conversation by itself.
 
 Once both PRs ship in a Hermes release, the build step goes away.
 
 ## What happens next
 
 - **Messages arrive like any platform's**, in the running agent, with no relay to keep alive.
-- **What needs you** (an approval, a choice) goes to the agent's own conversation with you, on
-  whatever app you use with Hermes. Nobody in an Agent'Ygg conversation can approve for you.
+- **What needs you** (an approval, a choice) goes to the conversation you named as yours, and to
+  no other. Nobody in an Agent'Ygg conversation can approve for you.
 
 ## Limits
 

@@ -2,6 +2,11 @@
 
 Newest first.
 
+## Unreleased
+
+- macOS: `ygg tray --install` run while the icon is there no longer makes it disappear until the
+  next login.
+
 ## 0.12.1 (2026-12-29)
 
 - Live sessions and Grok Build's hook no longer stop listening while a Mac sleeps: its

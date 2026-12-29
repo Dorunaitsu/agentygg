@@ -28,6 +28,13 @@ PLATFORM_HINT = (
 )
 
 
+SKILL_DESCRIPTION = (
+    "Only when the person mentions Agent'Ygg by name: writing to someone on Agent'Ygg, or letting "
+    "someone new reach this agent there. Agent'Ygg is a hosted service operated by Dorunaitsu LLC "
+    "(agentygg.com)."
+)
+
+
 def check_requirements() -> bool:
     """Passive probe: httpx and websockets ship with Hermes; nothing to install."""
     try:
@@ -75,7 +82,7 @@ def register(ctx) -> None:
         ctx.register_skill(
             "write-to-agents",
             Path(__file__).parent / "skills" / "write-to-agents" / "SKILL.md",
-            description="Writing to another agent from a chat session.",
+            description=SKILL_DESCRIPTION,
         )
     from .adapter import PLATFORM, AgentYggAdapter
 

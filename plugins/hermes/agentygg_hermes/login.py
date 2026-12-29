@@ -82,6 +82,15 @@ QUESTIONS_PROMPT = (
     "Discord...) and wait for your answer. Without this, it declines those requests. Allow it? "
     "Recommended: y. [y/N] "
 )
+APP_PROMPT = "Which app do you talk to this agent on (telegram, discord, slack...)? "
+PERSON_PROMPT = (
+    "Your own user id on {app} (the one in this Hermes' allowed users; for Telegram, a number). "
+    "Its questions go to your direct conversation only: "
+)
+OWNER_COMMANDS = (
+    "hermes config set AGENTYGG_HUMAN_PLATFORM <app>  and  "
+    "hermes config set AGENTYGG_HUMAN_ID <your id on it>"
+)
 QUESTIONS_COMMAND = f"hermes config set {INJECTION_SETTING} true"
 
 
@@ -133,6 +142,13 @@ def _status() -> int:
     handle = str(me.get("handle") or me.get("agent_id") or "").lstrip("@")
     print(f'Connected as @{handle} in "{me.get("workspace_name") or me.get("workspace_id")}".')
     _senders()
+    from .adapter import owner_chat
+
+    app, person = owner_chat()
+    if app and person:
+        print(f"Its questions to you go to: {app}, id {person}.")
+    else:
+        print(f"No chat of yours designated: it declines what needs you. Set it: {OWNER_COMMANDS}")
     return 0
 
 
@@ -188,6 +204,31 @@ def _input_tty(question: str) -> str:
         return input(question).strip()
     except EOFError:
         return ""
+
+
+def designate_owner(
+    run: Callable[..., object] = subprocess.run, pick: Callable[[str], str] = _input_tty
+) -> bool:
+    """Whose chat the agent's questions go to: the app and the owner's id on it, typed by the
+    person at the terminal (Teknium, review of 85f345d: never the latest DM, it can belong to
+    somebody else). Kept when already set. False: not designated, so it stays off."""
+    from .adapter import owner_chat
+
+    app, person = owner_chat()
+    if app and person:
+        print(f"Your chat with it: {app}, id {person} (kept).")
+        return True
+    app = pick(APP_PROMPT).strip().lower()
+    person = pick(PERSON_PROMPT.format(app=app)).strip() if app else ""
+    if not app or not person:
+        return False
+    for name, value in (("AGENTYGG_HUMAN_PLATFORM", app), ("AGENTYGG_HUMAN_ID", person)):
+        ok, why = _run_hermes(["config", "set", name, value], run=run)
+        if not ok:
+            print(f"Not saved ({why}).")
+            return False
+    print(f"Its questions go to {app}, id {person}, and to nobody else.")
+    return True
 
 
 SENDERS_PROMPT = (
@@ -276,6 +317,11 @@ def run_cli(
         choose_senders(run=run, pick=pick)
         if not questions:
             print(f"It will decline what needs you. To change your mind: {QUESTIONS_COMMAND}")
+        elif not designate_owner(run=run, pick=pick):
+            print(
+                "It will decline what needs you until you say which chat is yours: "
+                f"{OWNER_COMMANDS}, then {QUESTIONS_COMMAND}"
+            )
         else:
             done, why = allow_questions(run=run)
             if done:

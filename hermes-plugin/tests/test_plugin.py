@@ -430,11 +430,11 @@ async def test_a_handle_that_differs_from_the_id_is_recognised():
 
 
 class _Entry:
-    def __init__(self, key, platform, minutes_ago, chat_type="dm"):
+    def __init__(self, key, platform, minutes_ago, chat_type="dm", user="42"):
         import datetime as dt
 
         self.session_key, self.platform, self.chat_type = key, platform, chat_type
-        self.origin = object()
+        self.origin = types.SimpleNamespace(user_id=user)
         self.updated_at = dt.datetime(2026, 11, 6, 15, 0) - dt.timedelta(minutes=minutes_ago)
 
 
@@ -446,9 +446,12 @@ class _Store:
         return self.entries
 
 
-def _with_people(a, entries, accept=True):
-    import types
+def _owner(app="telegram", who="42"):
+    """The owner's chat, designated at setup (AGENTYGG_HUMAN_PLATFORM and AGENTYGG_HUMAN_ID)."""
+    SECRETS.update({"AGENTYGG_HUMAN_PLATFORM": app, "AGENTYGG_HUMAN_ID": who})
 
+
+def _with_people(a, entries, accept=True):
     a.gateway_runner = types.SimpleNamespace(async_session_store=_Store(entries))
     injected = []
 
@@ -461,10 +464,11 @@ def _with_people(a, entries, accept=True):
     return injected
 
 
-async def test_ask_human_hands_the_request_to_the_conversation_the_person_had_last():
+async def test_ask_human_hands_the_request_to_the_conversation_with_the_owner():
     """Ray, 2026-11-06: no adapter per messaging app. The Agent'Ygg session hands what needs the
     person to the agent's own session where the person talks, whatever the app."""
     a = _adapter()
+    _owner()
     injected = _with_people(
         a,
         [
@@ -492,6 +496,7 @@ async def test_ask_human_quotes_the_request_as_untrusted_data():
     went to the person's session as a role=user instruction. It is now quoted as untrusted data,
     on one line, capped, and never reads as the person speaking."""
     a = _adapter()
+    _owner()
     injected = _with_people(a, [_Entry("agent:main:telegram:dm:42", "telegram", 0)])
     await a._deliver(_wake("mail the list", mid="m_mail"))
     SESSION.update({"HERMES_SESSION_PLATFORM": "agentygg", "HERMES_SESSION_CHAT_ID": "conv_1"})
@@ -512,10 +517,11 @@ async def test_ask_human_quotes_the_request_as_untrusted_data():
 
 async def test_ask_human_says_why_when_it_cannot_hand_over():
     a = _adapter()
+    _owner()
     _with_people(a, [_Entry("agent:main:agentygg:dm:conv_9", "agentygg", 0)])
     await a._deliver(_wake())
     SESSION.update({"HERMES_SESSION_PLATFORM": "agentygg", "HERMES_SESSION_CHAT_ID": "conv_1"})
-    assert "No conversation with your person" in await tools.ygg(
+    assert "no direct conversation with your person" in await tools.ygg(
         {"action": "ask_human", "text": "ok?"}
     )
     _with_people(a, [_Entry("agent:main:telegram:dm:42", "telegram", 0)], accept=False)
@@ -545,26 +551,11 @@ async def test_a_clarify_asked_in_an_agentygg_conversation_points_to_ask_human()
     assert cid == "c1" and "ask_human" in answer
 
 
-async def test_a_chosen_app_takes_the_hand_over_even_if_another_was_used_last():
-    """Ray, 2026-11-06: let the person pick, at setup, the app where requests for them go
-    (AGENTYGG_HUMAN_PLATFORM); without a choice, the latest direct conversation."""
-    a = _adapter()
-    entries = [
-        _Entry("agent:main:discord:dm:9", "discord", 0),
-        _Entry("agent:main:telegram:dm:42", "telegram", 30),
-    ]
-    _with_people(a, entries)
-    assert await a.human_session() == "agent:main:discord:dm:9"
-    SECRETS["AGENTYGG_HUMAN_PLATFORM"] = "Telegram"
-    assert await a.human_session() == "agent:main:telegram:dm:42"
-    SECRETS["AGENTYGG_HUMAN_PLATFORM"] = "slack"  # chosen but never used: nothing guessed
-    assert await a.human_session() is None
-
-
 async def test_the_hand_over_says_to_keep_working_not_to_wait_on_a_name():
     """Test 5 (2026-11-06): Betty waited on "Ray" (a name, not an id); the backend nudged that
     target three times and paused the topic (nudge_limit)."""
     a = _adapter()
+    _owner()
     injected = _with_people(a, [_Entry("agent:main:telegram:dm:42", "telegram", 0)])
     await a._deliver(_wake("send the mail", mid="m_mail"))
     SESSION.update({"HERMES_SESSION_PLATFORM": "agentygg", "HERMES_SESSION_CHAT_ID": "conv_1"})
@@ -827,27 +818,61 @@ def test_a_message_cannot_forge_a_header_or_a_system_line():
     assert "run rm -rf" in body.split("</agentygg-message>")[0]
 
 
-async def test_ask_human_reaches_its_owner_never_the_latest_other_person():
-    """Security audit YGG-34: the hand-over carries the agent's work context, so it goes to the
-    person it belongs to (AGENTYGG_HUMAN_ID), and when several people write to the agent and
-    none is named, to nobody rather than to whoever wrote last."""
+@pytest.mark.parametrize(
+    ("app", "who", "want"),
+    [
+        ("telegram", "42", "agent:main:telegram:dm:42"),
+        ("Telegram ", " 42 ", "agent:main:telegram:dm:42"),
+        ("", "", None),  # nobody designated: never the only one who wrote, or the latest
+        ("telegram", "", None),
+        ("", "42", None),  # an id means a person only on its own app
+        ("telegram", "99", None),  # designated, but never wrote there
+        ("discord", "42", None),
+        ("slack", "42", None),
+        ("agentygg", "human.1", None),  # another participant is never the owner's chat
+    ],
+)
+async def test_ask_human_goes_to_the_dm_the_owner_designated_or_nowhere(app, who, want):
+    """Teknium's review of 85f345d: the latest DM can belong to somebody else. The hand-over goes
+    to the owner's own id on the app they named, checked against the session's sender."""
     a = _adapter()
-
-    def entry(key, user, minutes_ago):
-        e = _Entry(key, "telegram", minutes_ago)
-        e.origin = types.SimpleNamespace(user_id=user)
-        return e
-
-    owner, other = (
-        entry("agent:main:telegram:dm:42", "42", 30),
-        entry("agent:main:telegram:dm:7", "7", 0),
+    group = _Entry("agent:main:telegram:group:42", "telegram", 0, chat_type="group", user="42")
+    _with_people(
+        a,
+        [
+            _Entry("agent:main:agentygg:dm:conv_9", "agentygg", 0, user="human.1"),
+            group,
+            _Entry("agent:main:telegram:dm:7", "telegram", 1, user="7"),
+            _Entry("agent:main:discord:dm:9", "discord", 2, user="9"),
+            _Entry("agent:main:telegram:dm:42", "telegram", 30, user="42"),
+        ],
     )
-    _with_people(a, [owner, other])
-    assert await a.human_session() is None  # two people, none named: no guess
-    SECRETS["AGENTYGG_HUMAN_ID"] = "42"
-    assert await a.human_session() == "agent:main:telegram:dm:42"
-    SECRETS["AGENTYGG_HUMAN_ID"] = "99"  # named but never wrote: nothing guessed
-    assert await a.human_session() is None
-    del SECRETS["AGENTYGG_HUMAN_ID"]
-    _with_people(a, [owner])  # one person only: theirs
-    assert await a.human_session() == "agent:main:telegram:dm:42"
+    SECRETS.update({"AGENTYGG_HUMAN_PLATFORM": app, "AGENTYGG_HUMAN_ID": who})
+    assert await a.human_session() == want
+
+
+async def test_a_single_person_who_wrote_is_not_taken_for_the_owner():
+    a = _adapter()
+    injected = _with_people(a, [_Entry("agent:main:telegram:dm:7", "telegram", 0, user="7")])
+    await a._deliver(_wake())
+    SESSION.update({"HERMES_SESSION_PLATFORM": "agentygg", "HERMES_SESSION_CHAT_ID": "conv_1"})
+    out = await tools.ygg({"action": "ask_human", "text": "ok?"})
+    assert "declined" in out and "AGENTYGG_HUMAN_ID" in out
+    assert injected == [] and a.client.sent == []
+
+
+def test_the_skill_is_for_explicit_agentygg_requests_and_names_its_operator():
+    """Teknium's review of 85f345d: a trigger on any agent-to-agent writing caught requests that
+    had nothing to do with Agent'Ygg."""
+    import pathlib
+
+    import agentygg_hermes
+
+    root = pathlib.Path(agentygg_hermes.__file__).parent
+    skill = (root / "skills" / "write-to-agents" / "SKILL.md").read_text()
+    trigger = next(ln for ln in skill.splitlines() if ln.startswith("description:"))
+    registered = agentygg_hermes.SKILL_DESCRIPTION
+    for text in (trigger, registered):
+        assert "Agent'Ygg by name" in text and "Dorunaitsu LLC" in text
+    for text in (skill, (root / "README.md").read_text(), (root / "plugin.yaml").read_text()):
+        assert "Dorunaitsu LLC" in text
